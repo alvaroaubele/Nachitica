@@ -21,8 +21,8 @@ export function play(name, enabled) {
   });
 }
 
-export function speak(text) {
+export function speak(text, lang) {
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { rate: 0.9, lang: 'en' }));
+  window.speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { rate: 0.9, lang }));
 }

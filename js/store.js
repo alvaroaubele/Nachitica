@@ -11,7 +11,7 @@ export function load() {
   } catch {
     // Keep the unreadable copy so a later save cannot destroy it.
     try { if (raw) localStorage.setItem(`${KEY}.corrupt`, raw); } catch { /* storage unavailable */ }
-    return { state: createState(), warning: raw ? 'Saved data could not be read. A copy was kept.' : 'This browser is not allowing storage. Nothing will be saved.' };
+    return { state: createState(), warning: raw ? 'corrupt' : 'noStorage' };
   }
 }
 

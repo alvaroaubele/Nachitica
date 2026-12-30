@@ -5,8 +5,8 @@ import * as L from '../js/logic.js';
 const D = '2026-03-02'; // a Monday
 const plus = (n) => L.addDays(D, n);
 const kid = () => L.createKid('Ana', D);
-const byType = (k, type) => k.tasks.find((t) => t.type === type);
-const bag = (k) => ({ xp: k.xp, coins: k.coins, hp: k.hp, blocks: { ...k.blocks } });
+const byType = (k, type) => k.tasks.find((t) => t.type === type && (type !== 'habit' || t.maxPerDay === 3));
+const bag = (k) => ({ xp: k.xp, coins: k.coins, suns: k.suns, hp: k.hp, blocks: { ...k.blocks } });
 
 test('1: pays once, undo reverses exactly', () => {
   const k = kid();
@@ -15,6 +15,7 @@ test('1: pays once, undo reverses exactly', () => {
   const task = byType(k, 'daily');
   const r = L.complete(k, task.id, D, false);
   assert.equal(r.reward.coins, 5);
+  assert.equal(k.suns, 1);
   assert.equal(k.hp, 7);
   assert.equal(L.complete(k, task.id, D, false).ok, false);
   assert.equal(L.undo(k, r.entry.id).ok, true);
@@ -146,7 +147,7 @@ test('10: restore round-trips good data and sanitises bad data', () => {
 test('spending: tickets refund, gear and pets', () => {
   const k = kid();
   k.coins = 100;
-  L.redeem(k, k.rewards[0].id, D);
+  L.redeem(k, k.rewards[2].id, D);
   assert.equal(k.coins, 40);
   L.settleTicket(k, k.tickets[0].id, false);
   assert.equal(k.coins, 100);
@@ -158,4 +159,20 @@ test('spending: tickets refund, gear and pets', () => {
   const coins = k.coins;
   L.adopt(k, 'chick');
   assert.equal(k.coins, coins);
+});
+
+test('suns: one per approved mission, handing them over blocks older undos', () => {
+  const k = kid();
+  const r = L.complete(k, byType(k, 'todo').id, D, true);
+  assert.equal(k.suns, 0);
+  L.approve(k, r.entry.id);
+  assert.equal(k.suns, 1);
+  assert.equal(L.paySuns(k).ok, true);
+  assert.equal(k.suns, 0);
+  assert.equal(L.undo(k, r.entry.id).reason, 'spent');
+});
+
+test('starter missions are Spanish by default, English on request', () => {
+  assert.equal(kid().tasks[0].title, 'Tender mi cama');
+  assert.equal(L.createKid('Ana', D, true, 'en').tasks[0].title, 'Make my bed');
 });

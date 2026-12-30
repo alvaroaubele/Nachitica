@@ -1,6 +1,6 @@
 # Nachitica
 
-A habit and quest game for kids, with a blocky pixel world. Kids finish quests, a grown-up
+A mission and habit game for kids (Spanish by default, English available), with a blocky pixel world. Kids finish quests, a grown-up
 approves them, and they earn XP, coins and blocks to build with.
 
 Installable web app, works offline, no accounts, no dependencies, no build step.

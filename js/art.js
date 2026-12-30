@@ -16,6 +16,8 @@ function svg(rows, palette = P) {
 }
 
 const ICONS = {
+  sun: ['....yy....', '.y..yy..y.', '..y....y..', '...yyyy...', 'yy.ywyy.yy', 'yy.yyyy.yy', '...yyyy...', '..y....y..', '.y..yy..y.', '....yy....'],
+  ticket: ['..........', '..........', 'rrrrrrrrrr', 'rwwwrwwwwr', '.rrrrrrrr.', '.rwwrwwwr.', 'rrrrrrrrrr', 'rrrrrrrrrr', '..........', '..........'],
   star: ['....yy....', '....yy....', '...yyyy...', 'yyyyyyyyyy', '.yyyyyyyy.', '..yyyyyy..', '..yyyyyy..', '.yyyYYyyy.', '.yyY..Yyy.', '.YY....YY.'],
   heart: ['..........', '.rr....rr.', 'rwrr..rrrr', 'rwrrrrrrrr', 'rrrrrrrrrr', '.rrrrrrrr.', '..rrrrrr..', '...rrrr...', '....rr....', '..........'],
   heartEmpty: ['..........', '.aa....aa.', 'aAAa..aAAa', 'aAAAaaAAAa', 'aAAAAAAAAa', '.aAAAAAAa.', '..aAAAAa..', '...aAAa...', '....aa....', '..........'],
@@ -40,7 +42,7 @@ const ICONS = {
   scroll: ['.nnnnnnnn.', '..wwwwww..', '..wkkkkw..', '..wwwwww..', '..wkkkww..', '..wwwwww..', '..wkkkkw..', '..wwwwww..', '.nnnnnnnn.', '..........'],
   chest: ['..........', '.NNNNNNNN.', 'NnnnnnnnnN', 'NnnnnnnnnN', 'NNNNyyNNNN', 'NnnnyYnnnN', 'NnnnnnnnnN', 'NnnnnnnnnN', 'NNNNNNNNNN', '..........'],
   cube: ['..gggggg..', '.gggggggg.', 'GGGGGGGGGG', 'nnnnnnnNNN', 'nnNnnnnNNN', 'nnnnnNnNNN', 'nNnnnnnNNN', 'nnnnNnnNNN', 'NNNNNNNNNN', '..........'],
-  lock: ['...aaaa...', '..a....a..', '..a....a..', '..a....a..', '.yyyyyyyy.', '.yyykkyyy.', '.yyykkyyy.', '.yyyykyyy.', '.YYYYYYYY.', '..........'],
+  lock: ['...kkkk...', '..k....k..', '..k....k..', '..k....k..', '.yyyyyyyy.', '.yyykkyyy.', '.yyykkyyy.', '.yyyykyyy.', '.YYYYYYYY.', '..........'],
   speaker: ['..........', '....k...k.', '...kk..k..', 'kkkkk..k.k', 'kkkkk..k.k', 'kkkkk..k.k', 'kkkkk..k.k', '...kk..k..', '....k...k.', '..........'],
 };
 
@@ -62,7 +64,7 @@ const uri = (key, make) => {
 };
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
-export const ICON_CHOICES = ['star', 'tooth', 'bed', 'book', 'heart', 'water', 'box', 'food', 'screen', 'tree', 'broom', 'shirt', 'paw', 'music', 'school'];
+export const ICON_CHOICES = ['star', 'ticket', 'tooth', 'bed', 'book', 'heart', 'water', 'box', 'food', 'screen', 'tree', 'broom', 'shirt', 'paw', 'music', 'school'];
 export const iconUri = (name) => (has(ICONS, name) ? uri(`i:${name}`, () => svg(ICONS[name])) : iconUri('star'));
 export const petUri = (name) => uri(`p:${name}`, () => svg(PET_ART[has(PET_ART, name) ? name : 'chick']));
 export const heroUri = (skin, crown) => uri(`h:${skin}:${crown}`, () => {
@@ -79,18 +81,33 @@ const BLOCK_COLORS = {
 };
 const ORE = { iron: '#f1d3bd', gold: '#ffd43b', diamond: '#5ef0f0' };
 
-export const blockUri = (name) => uri(`b:${name}`, () => {
+function texture(name, top = false) {
   const colors = BLOCK_COLORS[name] || BLOCK_COLORS.dirt;
   let seed = [...name].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
   const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
   const palette = { 0: colors[0], 1: colors[1], 2: colors[2], o: ORE[name], g: '#5aa83c', G: '#6dbd4b', d: '#5e3b20', m: '#e8d9c8', w: '#ffffff' };
   const rows = Array.from({ length: 8 }, (_, y) => Array.from({ length: 8 }, (_, x) => {
-    if (name === 'grass' && (y < 2 || (y === 2 && rnd() < 0.5))) return rnd() < 0.4 ? 'G' : 'g';
+    if (name === 'grass' && (top || y < 2 || (y === 2 && rnd() < 0.5))) return rnd() < 0.4 ? 'G' : 'g';
     if (name === 'brick' && (y % 4 === 3 || x === (y < 4 ? 3 : 7))) return 'm';
     if (name === 'wood' && (x % 3 === 0)) return 'd';
     if (name === 'glass' && (x === 0 || y === 0 || x === 7 || y === 7 || (x + y === 6 && x > 1 && x < 5))) return 'w';
     if (ORE[name] && x > 0 && x < 7 && y > 0 && y < 7 && rnd() < 0.3) return 'o';
     return String(Math.floor(rnd() * 3));
   }).join(''));
+  return { rows, palette };
+}
+
+export const blockUri = (name) => uri(`b:${name}`, () => {
+  const { rows, palette } = texture(name);
   return svg(rows, palette);
+});
+
+// Isometric cube built from the flat texture: top, left and right faces.
+export const cubeUri = (name) => uri(`c:${name}`, () => {
+  const face = (matrix, top, shade) => {
+    const { rows, palette } = texture(name, top);
+    const cells = rows.map((row, y) => [...row].map((ch, x) => `<rect x="${x}" y="${y}" width="1.06" height="1.06" fill="${palette[ch]}"/>`).join('')).join('');
+    return `<g transform="matrix(${matrix})">${cells}<rect width="8" height="8" fill="#000" opacity="${shade}"/></g>`;
+  };
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${face('1 .5 -1 .5 8 0', true, 0)}${face('1 .5 0 1 0 4', false, 0.18)}${face('1 -.5 0 1 8 8', false, 0.38)}</svg>`;
 });

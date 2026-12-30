@@ -1,25 +1,26 @@
 // Pure game rules. No DOM, no storage, no clock: every function takes the day it needs.
+import { LANGS, strings } from './i18n.js';
 
 export const MAX_HP = 10;
 export const WORLD_W = 12;
 export const WORLD_H = 8;
 export const BLOCKS = ['dirt', 'grass', 'wood', 'leaf', 'stone', 'brick', 'glass', 'iron', 'gold', 'diamond'];
 export const LEVELS_OF_EFFORT = {
-  1: { label: 'Easy', xp: 10, coins: 5, drops: ['dirt', 'grass', 'wood', 'leaf'] },
-  2: { label: 'Medium', xp: 20, coins: 10, drops: ['wood', 'stone', 'brick', 'glass'] },
-  3: { label: 'Hard', xp: 35, coins: 18, drops: ['brick', 'iron', 'gold', 'diamond'] },
+  1: { xp: 10, coins: 5, drops: ['dirt', 'grass', 'wood', 'leaf'] },
+  2: { xp: 20, coins: 10, drops: ['wood', 'stone', 'brick', 'glass'] },
+  3: { xp: 35, coins: 18, drops: ['brick', 'iron', 'gold', 'diamond'] },
 };
 export const GEAR = {
-  pickaxe: { name: 'Super Pickaxe', icon: 'pickaxe', hint: '+1 block from every quest', cost: { wood: 5, iron: 3 } },
-  helmet: { name: 'Iron Helmet', icon: 'helmet', hint: 'Lose 1 heart less on a missed day', cost: { iron: 5, gold: 2 } },
-  crown: { name: 'Diamond Crown', icon: 'crown', hint: 'Show everyone who is boss', cost: { gold: 4, diamond: 3 } },
+  pickaxe: { icon: 'pickaxe', cost: { wood: 5, iron: 3 } },
+  helmet: { icon: 'helmet', cost: { iron: 5, gold: 2 } },
+  crown: { icon: 'crown', cost: { gold: 4, diamond: 3 } },
 };
 export const PETS = {
-  chick: { name: 'Pip the Chick', cost: 60 },
-  cat: { name: 'Mochi the Cat', cost: 150 },
-  frog: { name: 'Bloop the Frog', cost: 250 },
-  fox: { name: 'Ember the Fox', cost: 400 },
-  dragon: { name: 'Zuzu the Dragon', cost: 900 },
+  chick: { cost: 60 },
+  cat: { cost: 150 },
+  frog: { cost: 250 },
+  fox: { cost: 400 },
+  dragon: { cost: 900 },
 };
 export const POTION_COST = 30;
 const MAX_DAILY_DAMAGE = 3;
@@ -54,7 +55,7 @@ export function createTask(fields, today) {
   return {
     id: fields.id || newId(),
     type,
-    title: String(fields.title || '').trim().slice(0, 60) || 'New quest',
+    title: String(fields.title || '').trim().slice(0, 60) || '?',
     icon: String(fields.icon || 'star'),
     effort: [1, 2, 3].includes(Number(fields.effort)) ? Number(fields.effort) : 1,
     days: days.length ? days : [0, 1, 2, 3, 4, 5, 6],
@@ -65,14 +66,17 @@ export function createTask(fields, today) {
   };
 }
 
-export function createKid(name, today, starter = true) {
-  const t = (f) => createTask(f, today);
+export function createKid(name, today, starter = true, lang = 'es') {
+  const words = strings(lang).starter;
+  const t = (f, i) => createTask({ ...f, title: words.tasks[i] }, today);
+  const r = (i, icon, cost) => ({ id: newId(), title: words.rewards[i], icon, cost });
   return {
     id: newId(),
     name: String(name || '').trim().slice(0, 20) || 'Explorer',
     skin: 0,
     xp: 0,
     coins: 0,
+    suns: 0,
     hp: MAX_HP,
     healedLevel: 1,
     blocks: Object.fromEntries(BLOCKS.map((b) => [b, b === 'grass' || b === 'dirt' ? 4 : 0])),
@@ -87,18 +91,14 @@ export function createKid(name, today, starter = true) {
     log: [],
     tickets: [],
     tasks: starter ? [
-      t({ type: 'daily', title: 'Brush my teeth', icon: 'tooth', effort: 1 }),
-      t({ type: 'daily', title: 'Make my bed', icon: 'bed', effort: 1 }),
-      t({ type: 'daily', title: 'Read for 15 minutes', icon: 'book', effort: 2 }),
-      t({ type: 'habit', title: 'I helped someone', icon: 'heart', effort: 1 }),
-      t({ type: 'habit', title: 'I drank water', icon: 'water', effort: 1, maxPerDay: 5 }),
-      t({ type: 'todo', title: 'Tidy my toy box', icon: 'box', effort: 3 }),
+      t({ type: 'daily', icon: 'bed', effort: 1 }, 0),
+      t({ type: 'daily', icon: 'broom', effort: 2 }, 1),
+      t({ type: 'daily', icon: 'tooth', effort: 1 }, 2),
+      t({ type: 'habit', icon: 'book', effort: 3, maxPerDay: 1 }, 3),
+      t({ type: 'habit', icon: 'heart', effort: 2, maxPerDay: 3 }, 4),
+      t({ type: 'todo', icon: 'box', effort: 3 }, 5),
     ] : [],
-    rewards: starter ? [
-      { id: newId(), title: 'Pick the dinner', icon: 'food', cost: 60 },
-      { id: newId(), title: '30 minutes of screen time', icon: 'screen', cost: 80 },
-      { id: newId(), title: 'Trip to the park', icon: 'tree', cost: 120 },
-    ] : [],
+    rewards: starter ? [r(0, 'ticket', 150), r(1, 'screen', 50), r(2, 'food', 60), r(3, 'tree', 80)] : [],
   };
 }
 
@@ -178,10 +178,11 @@ function payOut(kid, entry) {
   const count = kid.gear.includes('pickaxe') ? 2 : 1;
   kid.xp += effort.xp;
   kid.coins += effort.coins;
+  kid.suns += 1;
   kid.blocks[block] += count;
   const heal = entry.type === 'daily' ? Math.min(1, MAX_HP - kid.hp) : 0;
   kid.hp += heal;
-  entry.grant = { xp: effort.xp, coins: effort.coins, blocks: { [block]: count }, hp: heal };
+  entry.grant = { xp: effort.xp, coins: effort.coins, suns: 1, blocks: { [block]: count }, hp: heal };
   entry.status = 'approved';
   const { level } = levelInfo(kid.xp);
   let levelUp = 0;
@@ -212,7 +213,7 @@ export function complete(kid, taskId, today, needsApproval) {
   if (task.bad) {
     const result = changeHp(kid, -1);
     entry.status = 'approved';
-    entry.grant = { xp: 0, coins: result.coins, blocks: {}, hp: result.hp };
+    entry.grant = { xp: 0, coins: result.coins, suns: 0, blocks: {}, hp: result.hp };
     return { ok: true, entry, hurt: true, knockedOut: result.knockedOut };
   }
   if (needsApproval) return { ok: true, entry, pending: true };
@@ -243,10 +244,11 @@ export function undo(kid, entryId) {
   const entry = kid.log[i];
   const g = entry.grant;
   if (g) {
-    const spent = kid.coins < g.coins || Object.entries(g.blocks).some(([b, c]) => kid.blocks[b] < c);
+    const spent = kid.coins < g.coins || kid.suns < g.suns || Object.entries(g.blocks).some(([b, c]) => kid.blocks[b] < c);
     if (spent) return { ok: false, reason: 'spent' };
     kid.xp = Math.max(0, kid.xp - g.xp);
     kid.coins -= g.coins;
+    kid.suns -= g.suns;
     for (const [b, c] of Object.entries(g.blocks)) kid.blocks[b] -= c;
     kid.hp = Math.min(MAX_HP, Math.max(1, kid.hp - g.hp));
   }
@@ -300,6 +302,13 @@ export function drinkPotion(kid) {
   return { ok: true };
 }
 
+// The grown-up has handed over the suns (money or stickers): the counter restarts.
+export function paySuns(kid) {
+  if (!kid.suns) return { ok: false };
+  kid.suns = 0;
+  return { ok: true };
+}
+
 // block === null picks up the cell
 export function setCell(kid, index, block) {
   if (!Number.isInteger(index) || index < 0 || index >= kid.world.length) return { ok: false };
@@ -315,7 +324,7 @@ export function setCell(kid, index, block) {
 }
 
 // ---- persistence shape ----
-export const createState = () => ({ version: 1, pin: null, approval: true, sound: true, activeKid: null, kids: [] });
+export const createState = () => ({ version: 1, lang: 'es', pin: null, approval: true, sound: true, activeKid: null, kids: [] });
 
 const int = (v, min, max, fallback) => (Number.isFinite(v) ? Math.min(max, Math.max(min, Math.trunc(v))) : fallback);
 const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
@@ -332,6 +341,7 @@ function cleanEntry(e) {
     grant: status === 'approved' && g ? {
       xp: int(g.xp, 0, 1000, 0),
       coins: int(g.coins, -1e6, 1000, 0),
+      suns: int(g.suns, 0, 1, 0),
       blocks: Object.fromEntries(BLOCKS.filter((b) => g.blocks?.[b]).map((b) => [b, int(g.blocks[b], 0, 10, 0)])),
       hp: int(g.hp, -MAX_HP, MAX_HP, 0),
     } : null,
@@ -347,6 +357,7 @@ function cleanKid(k, today) {
     skin: int(k.skin, 0, 5, 0),
     xp,
     coins: int(k.coins, 0, 1e9, 0),
+    suns: int(k.suns, 0, 1e9, 0),
     hp: int(k.hp, 1, MAX_HP, MAX_HP),
     healedLevel: int(k.healedLevel, 1, 1e6, levelInfo(xp).level),
     blocks: Object.fromEntries(BLOCKS.map((b) => [b, int(k.blocks?.[b], 0, 1e6, 0)])),
@@ -374,6 +385,7 @@ export function restoreState(raw, today) {
   const kids = list(raw.kids).map((k) => cleanKid(k, today));
   return {
     version: 1,
+    lang: Object.hasOwn(LANGS, raw.lang) ? raw.lang : 'es',
     pin: typeof raw.pin === 'string' && /^\d{4}$/.test(raw.pin) ? raw.pin : null,
     approval: raw.approval !== false,
     sound: raw.sound !== false,
