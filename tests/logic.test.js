@@ -1,0 +1,161 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as L from '../js/logic.js';
+
+const D = '2026-03-02'; // a Monday
+const plus = (n) => L.addDays(D, n);
+const kid = () => L.createKid('Ana', D);
+const byType = (k, type) => k.tasks.find((t) => t.type === type);
+const bag = (k) => ({ xp: k.xp, coins: k.coins, hp: k.hp, blocks: { ...k.blocks } });
+
+test('1: pays once, undo reverses exactly', () => {
+  const k = kid();
+  k.hp = 6;
+  const before = bag(k);
+  const task = byType(k, 'daily');
+  const r = L.complete(k, task.id, D, false);
+  assert.equal(r.reward.coins, 5);
+  assert.equal(k.hp, 7);
+  assert.equal(L.complete(k, task.id, D, false).ok, false);
+  assert.equal(L.undo(k, r.entry.id).ok, true);
+  assert.deepEqual(bag(k), before);
+});
+
+test('2: redo drops the same block; spent loot blocks undo', () => {
+  const k = kid();
+  const task = byType(k, 'todo');
+  const first = L.complete(k, task.id, D, false);
+  const drop = first.reward.blocks;
+  L.undo(k, first.entry.id);
+  const second = L.complete(k, task.id, D, false);
+  assert.deepEqual(second.reward.blocks, drop);
+  k.coins = 0;
+  assert.deepEqual(L.undo(k, second.entry.id), { ok: false, reason: 'spent' });
+  k.coins = 100;
+  const [block] = Object.keys(drop);
+  k.blocks[block] = 1;
+  L.setCell(k, 0, block);
+  assert.equal(L.undo(k, second.entry.id).reason, 'spent');
+});
+
+test('3: pending pays nothing, reject reopens, approve pays once, pending is not missed', () => {
+  const k = kid();
+  const before = bag(k);
+  const todo = byType(k, 'todo');
+  const a = L.complete(k, todo.id, D, true);
+  assert.deepEqual(bag(k), before);
+  assert.equal(L.reject(k, a.entry.id).ok, true);
+  assert.equal(todo.doneDay, null);
+  assert.deepEqual(bag(k), before);
+  const b = L.complete(k, todo.id, D, true);
+  assert.equal(L.approve(k, b.entry.id).ok, true);
+  assert.equal(L.approve(k, b.entry.id).ok, false);
+  for (const t of k.tasks.filter((x) => x.type === 'daily')) L.complete(k, t.id, D, true);
+  assert.equal(L.rollover(k, plus(1)).missed, 0);
+});
+
+test('4: rollover is idempotent and ignores a clock moved back', () => {
+  const k = kid();
+  assert.equal(L.rollover(k, plus(1)).hearts, 3);
+  assert.equal(L.rollover(k, plus(1)).hearts, 0);
+  assert.equal(L.rollover(k, D).hearts, 0);
+  assert.equal(k.lastDay, plus(1));
+  assert.equal(k.hp, 7);
+});
+
+test('5: damage is capped per day and to the last 3 days', () => {
+  const k = kid();
+  const r = L.rollover(k, plus(60));
+  assert.equal(r.hearts, 9);
+  assert.equal(k.hp, 1);
+});
+
+test('6: rest days cost nothing and keep the streak', () => {
+  const k = kid();
+  const task = byType(k, 'daily');
+  L.complete(k, task.id, D, false);
+  L.rollover(k, plus(1));
+  L.complete(k, task.id, plus(1), false);
+  L.rollover(k, plus(2));
+  k.restMode = true;
+  const hp = k.hp;
+  L.rollover(k, plus(9));
+  assert.equal(k.hp, hp);
+  k.restMode = false;
+  assert.equal(L.streak(k, task, plus(9)), 2);
+  L.complete(k, task.id, plus(9), false);
+  assert.equal(L.streak(k, task, plus(9)), 3);
+  assert.equal(L.streak(k, task, plus(11)), 0);
+});
+
+test('7: knock-out keeps level, costs 20% of coins, nothing goes negative', () => {
+  const k = kid();
+  k.xp = 500;
+  k.coins = 100;
+  k.hp = 1;
+  const bad = L.createTask({ type: 'habit', title: 'Yelled', bad: true }, D);
+  k.tasks.push(bad);
+  const r = L.complete(k, bad.id, D, true);
+  assert.equal(r.knockedOut, true);
+  assert.deepEqual([k.hp, k.coins, k.xp], [10, 80, 500]);
+  L.undo(k, r.entry.id);
+  assert.deepEqual([k.hp, k.coins], [1, 100]);
+  k.coins = 0;
+  assert.equal(L.redeem(k, k.rewards[0].id, D).ok, false);
+  assert.equal(L.adopt(k, 'chick').ok, false);
+  assert.equal(L.craft(k, 'pickaxe').ok, false);
+  assert.equal(L.setCell(k, 0, 'diamond').ok, false);
+});
+
+test('8: level-up heals only the first time', () => {
+  const k = kid();
+  k.xp = 50;
+  k.hp = 2;
+  const todo = byType(k, 'todo');
+  const a = L.complete(k, todo.id, D, false);
+  assert.equal(a.reward.levelUp, 2);
+  L.undo(k, a.entry.id);
+  k.hp = 2;
+  assert.equal(L.complete(k, todo.id, D, false).reward.levelUp, 0);
+  assert.equal(k.hp, 2);
+});
+
+test('9: habit taps are limited per day', () => {
+  const k = kid();
+  const h = byType(k, 'habit');
+  for (let i = 0; i < 3; i++) assert.equal(L.complete(k, h.id, D, false).ok, true);
+  assert.equal(L.complete(k, h.id, D, false).ok, false);
+  assert.equal(L.complete(k, h.id, plus(1), false).ok, true);
+});
+
+test('10: restore round-trips good data and sanitises bad data', () => {
+  const s = L.createState();
+  const k = kid();
+  L.complete(k, byType(k, 'daily').id, D, false);
+  s.kids.push(k);
+  s.activeKid = k.id;
+  s.pin = '1234';
+  assert.deepEqual(L.restoreState(JSON.parse(JSON.stringify(s)), D), s);
+  assert.throws(() => L.restoreState({ hello: 1 }, D));
+  assert.equal(L.restoreState({ version: 1, pin: 1234, kids: [] }, D).pin, null);
+  const evil = L.restoreState({ version: 1, kids: [{ coins: -5, hp: 1e9, blocks: { dirt: 'x' }, world: ['<img>'], tasks: [null, { type: 'x', effort: 9 }], log: [{ day: 'nope' }] }] }, D);
+  const e = evil.kids[0];
+  assert.deepEqual([e.coins, e.hp, e.blocks.dirt, e.world[0], e.tasks.length, e.tasks[0].effort, e.log.length], [0, 10, 0, null, 1, 1, 0]);
+});
+
+test('spending: tickets refund, gear and pets', () => {
+  const k = kid();
+  k.coins = 100;
+  L.redeem(k, k.rewards[0].id, D);
+  assert.equal(k.coins, 40);
+  L.settleTicket(k, k.tickets[0].id, false);
+  assert.equal(k.coins, 100);
+  k.blocks.wood = 5;
+  k.blocks.iron = 3;
+  assert.equal(L.craft(k, 'pickaxe').ok, true);
+  assert.equal(Object.values(L.complete(k, byType(k, 'daily').id, D, false).reward.blocks)[0], 2);
+  L.adopt(k, 'chick');
+  const coins = k.coins;
+  L.adopt(k, 'chick');
+  assert.equal(k.coins, coins);
+});

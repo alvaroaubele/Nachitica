@@ -1,0 +1,383 @@
+// Pure game rules. No DOM, no storage, no clock: every function takes the day it needs.
+
+export const MAX_HP = 10;
+export const WORLD_W = 12;
+export const WORLD_H = 8;
+export const BLOCKS = ['dirt', 'grass', 'wood', 'leaf', 'stone', 'brick', 'glass', 'iron', 'gold', 'diamond'];
+export const LEVELS_OF_EFFORT = {
+  1: { label: 'Easy', xp: 10, coins: 5, drops: ['dirt', 'grass', 'wood', 'leaf'] },
+  2: { label: 'Medium', xp: 20, coins: 10, drops: ['wood', 'stone', 'brick', 'glass'] },
+  3: { label: 'Hard', xp: 35, coins: 18, drops: ['brick', 'iron', 'gold', 'diamond'] },
+};
+export const GEAR = {
+  pickaxe: { name: 'Super Pickaxe', icon: 'pickaxe', hint: '+1 block from every quest', cost: { wood: 5, iron: 3 } },
+  helmet: { name: 'Iron Helmet', icon: 'helmet', hint: 'Lose 1 heart less on a missed day', cost: { iron: 5, gold: 2 } },
+  crown: { name: 'Diamond Crown', icon: 'crown', hint: 'Show everyone who is boss', cost: { gold: 4, diamond: 3 } },
+};
+export const PETS = {
+  chick: { name: 'Pip the Chick', cost: 60 },
+  cat: { name: 'Mochi the Cat', cost: 150 },
+  frog: { name: 'Bloop the Frog', cost: 250 },
+  fox: { name: 'Ember the Fox', cost: 400 },
+  dragon: { name: 'Zuzu the Dragon', cost: 900 },
+};
+export const POTION_COST = 30;
+const MAX_DAILY_DAMAGE = 3;
+const MAX_CHARGED_DAYS = 3;
+const LOG_KEEP_DAYS = 400;
+
+// ---- days (YYYY-MM-DD strings, arithmetic in UTC so DST cannot shift them) ----
+export function dayKey(date) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
+}
+export function addDays(day, n) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+export const weekday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay();
+
+let seq = 0;
+export const newId = () => `${Date.now().toString(36)}-${(seq++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+function hash(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+// ---- creation ----
+export function createTask(fields, today) {
+  const type = ['habit', 'daily', 'todo'].includes(fields.type) ? fields.type : 'daily';
+  const days = Array.isArray(fields.days) ? [...new Set(fields.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))] : [];
+  return {
+    id: fields.id || newId(),
+    type,
+    title: String(fields.title || '').trim().slice(0, 60) || 'New quest',
+    icon: String(fields.icon || 'star'),
+    effort: [1, 2, 3].includes(Number(fields.effort)) ? Number(fields.effort) : 1,
+    days: days.length ? days : [0, 1, 2, 3, 4, 5, 6],
+    bad: type === 'habit' && Boolean(fields.bad),
+    maxPerDay: Math.min(10, Math.max(1, Math.trunc(Number(fields.maxPerDay)) || 3)),
+    createdDay: fields.createdDay || today,
+    doneDay: fields.doneDay || null,
+  };
+}
+
+export function createKid(name, today, starter = true) {
+  const t = (f) => createTask(f, today);
+  return {
+    id: newId(),
+    name: String(name || '').trim().slice(0, 20) || 'Explorer',
+    skin: 0,
+    xp: 0,
+    coins: 0,
+    hp: MAX_HP,
+    healedLevel: 1,
+    blocks: Object.fromEntries(BLOCKS.map((b) => [b, b === 'grass' || b === 'dirt' ? 4 : 0])),
+    world: Array(WORLD_W * WORLD_H).fill(null),
+    gear: [],
+    pets: [],
+    pet: null,
+    lastDay: today,
+    createdDay: today,
+    restMode: false,
+    restDays: [],
+    log: [],
+    tickets: [],
+    tasks: starter ? [
+      t({ type: 'daily', title: 'Brush my teeth', icon: 'tooth', effort: 1 }),
+      t({ type: 'daily', title: 'Make my bed', icon: 'bed', effort: 1 }),
+      t({ type: 'daily', title: 'Read for 15 minutes', icon: 'book', effort: 2 }),
+      t({ type: 'habit', title: 'I helped someone', icon: 'heart', effort: 1 }),
+      t({ type: 'habit', title: 'I drank water', icon: 'water', effort: 1, maxPerDay: 5 }),
+      t({ type: 'todo', title: 'Tidy my toy box', icon: 'box', effort: 3 }),
+    ] : [],
+    rewards: starter ? [
+      { id: newId(), title: 'Pick the dinner', icon: 'food', cost: 60 },
+      { id: newId(), title: '30 minutes of screen time', icon: 'screen', cost: 80 },
+      { id: newId(), title: 'Trip to the park', icon: 'tree', cost: 120 },
+    ] : [],
+  };
+}
+
+// ---- derived ----
+export function levelInfo(xp) {
+  let level = 1;
+  let rest = xp;
+  let need = 60;
+  while (rest >= need) {
+    rest -= need;
+    level++;
+    need = 40 + 20 * level;
+  }
+  return { level, into: rest, need };
+}
+
+const live = (e) => e.status !== 'rejected';
+export const entriesFor = (kid, taskId, day) => kid.log.filter((e) => e.taskId === taskId && e.day === day && live(e));
+export const isScheduled = (task, day) => task.type === 'daily' && task.days.includes(weekday(day)) && task.createdDay <= day;
+
+export function streak(kid, task, today) {
+  const done = new Set(kid.log.filter((e) => e.taskId === task.id && e.status === 'approved').map((e) => e.day));
+  const rest = new Set(kid.restDays);
+  let count = 0;
+  for (let day = today; day >= task.createdDay; day = addDays(day, -1)) {
+    if (!task.days.includes(weekday(day))) continue;
+    if (done.has(day)) count++;
+    else if (day !== today && !rest.has(day)) break;
+  }
+  return count;
+}
+
+// ---- health ----
+function changeHp(kid, delta) {
+  const before = { hp: kid.hp, coins: kid.coins };
+  kid.hp = Math.min(MAX_HP, kid.hp + delta);
+  let knockedOut = false;
+  if (kid.hp <= 0) {
+    knockedOut = true;
+    kid.coins -= Math.floor(kid.coins * 0.2);
+    kid.hp = MAX_HP;
+  }
+  return { hp: kid.hp - before.hp, coins: kid.coins - before.coins, knockedOut };
+}
+
+// ---- rollover ----
+export function rollover(kid, today) {
+  const report = { missed: 0, hearts: 0, knockedOut: false };
+  if (today <= kid.lastDay) return report;
+  const firstCharged = addDays(today, -MAX_CHARGED_DAYS);
+  for (let day = kid.lastDay; day < today; day = addDays(day, 1)) {
+    if (kid.restMode) {
+      if (!kid.restDays.includes(day)) kid.restDays.push(day);
+      continue;
+    }
+    if (day < firstCharged) continue;
+    const missed = kid.tasks.filter((t) => isScheduled(t, day) && entriesFor(kid, t.id, day).length === 0).length;
+    if (!missed) continue;
+    const damage = Math.max(0, Math.min(MAX_DAILY_DAMAGE, missed) - (kid.gear.includes('helmet') ? 1 : 0));
+    const result = changeHp(kid, -damage);
+    report.missed += missed;
+    report.hearts += damage;
+    report.knockedOut ||= result.knockedOut;
+  }
+  kid.lastDay = today;
+  const cutoff = addDays(today, -LOG_KEEP_DAYS);
+  kid.log = kid.log.filter((e) => e.day >= cutoff || e.status === 'pending');
+  kid.restDays = kid.restDays.filter((d) => d >= cutoff);
+  return report;
+}
+
+// ---- quests ----
+function payOut(kid, entry) {
+  const effort = LEVELS_OF_EFFORT[entry.effort];
+  const seed = hash(`${kid.id}|${entry.taskId}|${entry.day}|${entry.n}`);
+  const block = effort.drops[seed % effort.drops.length];
+  const count = kid.gear.includes('pickaxe') ? 2 : 1;
+  kid.xp += effort.xp;
+  kid.coins += effort.coins;
+  kid.blocks[block] += count;
+  const heal = entry.type === 'daily' ? Math.min(1, MAX_HP - kid.hp) : 0;
+  kid.hp += heal;
+  entry.grant = { xp: effort.xp, coins: effort.coins, blocks: { [block]: count }, hp: heal };
+  entry.status = 'approved';
+  const { level } = levelInfo(kid.xp);
+  let levelUp = 0;
+  if (level > kid.healedLevel) {
+    kid.healedLevel = level;
+    kid.hp = MAX_HP;
+    levelUp = level;
+  }
+  return { ...entry.grant, levelUp };
+}
+
+export function canComplete(kid, task, today) {
+  const n = entriesFor(kid, task.id, today).length;
+  if (task.type === 'habit') return n < task.maxPerDay;
+  if (task.type === 'daily') return isScheduled(task, today) && n === 0;
+  return !task.doneDay;
+}
+
+export function complete(kid, taskId, today, needsApproval) {
+  const task = kid.tasks.find((t) => t.id === taskId);
+  if (!task || !canComplete(kid, task, today)) return { ok: false };
+  const entry = {
+    id: newId(), taskId, title: task.title, icon: task.icon, type: task.type, effort: task.effort,
+    day: today, n: entriesFor(kid, taskId, today).length, status: 'pending', grant: null,
+  };
+  kid.log.push(entry);
+  if (task.type === 'todo') task.doneDay = today;
+  if (task.bad) {
+    const result = changeHp(kid, -1);
+    entry.status = 'approved';
+    entry.grant = { xp: 0, coins: result.coins, blocks: {}, hp: result.hp };
+    return { ok: true, entry, hurt: true, knockedOut: result.knockedOut };
+  }
+  if (needsApproval) return { ok: true, entry, pending: true };
+  return { ok: true, entry, reward: payOut(kid, entry) };
+}
+
+export function approve(kid, entryId) {
+  const entry = kid.log.find((e) => e.id === entryId && e.status === 'pending');
+  return entry ? { ok: true, entry, reward: payOut(kid, entry) } : { ok: false };
+}
+
+function reopen(kid, entry) {
+  const task = kid.tasks.find((t) => t.id === entry.taskId);
+  if (task && task.type === 'todo') task.doneDay = null;
+}
+
+export function reject(kid, entryId) {
+  const entry = kid.log.find((e) => e.id === entryId && e.status === 'pending');
+  if (!entry) return { ok: false };
+  entry.status = 'rejected';
+  reopen(kid, entry);
+  return { ok: true };
+}
+
+export function undo(kid, entryId) {
+  const i = kid.log.findIndex((e) => e.id === entryId && live(e));
+  if (i < 0) return { ok: false };
+  const entry = kid.log[i];
+  const g = entry.grant;
+  if (g) {
+    const spent = kid.coins < g.coins || Object.entries(g.blocks).some(([b, c]) => kid.blocks[b] < c);
+    if (spent) return { ok: false, reason: 'spent' };
+    kid.xp = Math.max(0, kid.xp - g.xp);
+    kid.coins -= g.coins;
+    for (const [b, c] of Object.entries(g.blocks)) kid.blocks[b] -= c;
+    kid.hp = Math.min(MAX_HP, Math.max(1, kid.hp - g.hp));
+  }
+  kid.log.splice(i, 1);
+  reopen(kid, entry);
+  return { ok: true };
+}
+
+// ---- spending ----
+export function redeem(kid, rewardId, today) {
+  const reward = kid.rewards.find((r) => r.id === rewardId);
+  if (!reward || kid.coins < reward.cost) return { ok: false };
+  kid.coins -= reward.cost;
+  kid.tickets.push({ id: newId(), title: reward.title, icon: reward.icon, cost: reward.cost, day: today });
+  return { ok: true };
+}
+
+export function settleTicket(kid, ticketId, given) {
+  const i = kid.tickets.findIndex((t) => t.id === ticketId);
+  if (i < 0) return { ok: false };
+  const [ticket] = kid.tickets.splice(i, 1);
+  if (!given) kid.coins += ticket.cost;
+  return { ok: true };
+}
+
+export function craft(kid, gearId) {
+  const gear = GEAR[gearId];
+  if (!gear || kid.gear.includes(gearId)) return { ok: false };
+  const cost = Object.entries(gear.cost);
+  if (cost.some(([b, c]) => kid.blocks[b] < c)) return { ok: false };
+  for (const [b, c] of cost) kid.blocks[b] -= c;
+  kid.gear.push(gearId);
+  return { ok: true };
+}
+
+export function adopt(kid, petId) {
+  if (!PETS[petId]) return { ok: false };
+  if (!kid.pets.includes(petId)) {
+    if (kid.coins < PETS[petId].cost) return { ok: false };
+    kid.coins -= PETS[petId].cost;
+    kid.pets.push(petId);
+  }
+  kid.pet = petId;
+  return { ok: true };
+}
+
+export function drinkPotion(kid) {
+  if (kid.hp >= MAX_HP || kid.coins < POTION_COST) return { ok: false };
+  kid.coins -= POTION_COST;
+  kid.hp = MAX_HP;
+  return { ok: true };
+}
+
+// block === null picks up the cell
+export function setCell(kid, index, block) {
+  if (!Number.isInteger(index) || index < 0 || index >= kid.world.length) return { ok: false };
+  const old = kid.world[index];
+  if (old === block) return { ok: false };
+  if (block !== null) {
+    if (!BLOCKS.includes(block) || kid.blocks[block] < 1) return { ok: false };
+    kid.blocks[block]--;
+  }
+  if (old) kid.blocks[old]++;
+  kid.world[index] = block;
+  return { ok: true };
+}
+
+// ---- persistence shape ----
+export const createState = () => ({ version: 1, pin: null, approval: true, sound: true, activeKid: null, kids: [] });
+
+const int = (v, min, max, fallback) => (Number.isFinite(v) ? Math.min(max, Math.max(min, Math.trunc(v))) : fallback);
+const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+const text = (v, max = 60) => String(v ?? '').slice(0, max);
+const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+
+function cleanEntry(e) {
+  if (!isDay(e.day) || !LEVELS_OF_EFFORT[e.effort]) return null;
+  const status = ['pending', 'approved', 'rejected'].includes(e.status) ? e.status : 'rejected';
+  const g = e.grant;
+  return {
+    id: text(e.id), taskId: text(e.taskId), title: text(e.title), icon: text(e.icon, 20), type: text(e.type, 8),
+    effort: e.effort, day: e.day, n: int(e.n, 0, 99, 0), status,
+    grant: status === 'approved' && g ? {
+      xp: int(g.xp, 0, 1000, 0),
+      coins: int(g.coins, -1e6, 1000, 0),
+      blocks: Object.fromEntries(BLOCKS.filter((b) => g.blocks?.[b]).map((b) => [b, int(g.blocks[b], 0, 10, 0)])),
+      hp: int(g.hp, -MAX_HP, MAX_HP, 0),
+    } : null,
+  };
+}
+
+function cleanKid(k, today) {
+  const base = createKid(k.name, today, false);
+  const xp = int(k.xp, 0, 1e9, 0);
+  return {
+    ...base,
+    id: text(k.id) || base.id,
+    skin: int(k.skin, 0, 5, 0),
+    xp,
+    coins: int(k.coins, 0, 1e9, 0),
+    hp: int(k.hp, 1, MAX_HP, MAX_HP),
+    healedLevel: int(k.healedLevel, 1, 1e6, levelInfo(xp).level),
+    blocks: Object.fromEntries(BLOCKS.map((b) => [b, int(k.blocks?.[b], 0, 1e6, 0)])),
+    world: base.world.map((_, i) => (BLOCKS.includes(k.world?.[i]) ? k.world[i] : null)),
+    gear: Object.keys(GEAR).filter((g) => k.gear?.includes?.(g)),
+    pets: Object.keys(PETS).filter((p) => k.pets?.includes?.(p)),
+    pet: PETS[k.pet] && k.pets?.includes?.(k.pet) ? k.pet : null,
+    lastDay: isDay(k.lastDay) ? k.lastDay : today,
+    createdDay: isDay(k.createdDay) ? k.createdDay : today,
+    restMode: Boolean(k.restMode),
+    restDays: Array.isArray(k.restDays) ? k.restDays.filter(isDay) : [],
+    log: list(k.log).map(cleanEntry).filter(Boolean),
+    tickets: list(k.tickets).map((t) => ({ id: text(t.id), title: text(t.title), icon: text(t.icon, 20), cost: int(t.cost, 0, 1e6, 0), day: isDay(t.day) ? t.day : today })),
+    tasks: list(k.tasks).map((t) => createTask({
+      ...t,
+      createdDay: isDay(t.createdDay) ? t.createdDay : today,
+      doneDay: isDay(t.doneDay) ? t.doneDay : null,
+    }, today)),
+    rewards: list(k.rewards).map((r) => ({ id: text(r.id) || newId(), title: text(r.title), icon: text(r.icon, 20), cost: int(r.cost, 1, 1e6, 50) })),
+  };
+}
+
+export function restoreState(raw, today) {
+  if (!raw || raw.version !== 1 || !Array.isArray(raw.kids)) throw new Error('Not a Nachitica backup');
+  const kids = list(raw.kids).map((k) => cleanKid(k, today));
+  return {
+    version: 1,
+    pin: typeof raw.pin === 'string' && /^\d{4}$/.test(raw.pin) ? raw.pin : null,
+    approval: raw.approval !== false,
+    sound: raw.sound !== false,
+    activeKid: kids.some((k) => k.id === raw.activeKid) ? raw.activeKid : kids[0]?.id ?? null,
+    kids,
+  };
+}

@@ -1,0 +1,34 @@
+# Nachitica: spec
+
+Habit and task game for children (about 6–12). Habitica's core loop (habits, dailies, to-dos,
+rewards, character progression) with an original blocky pixel world. No third-party game
+names, art, fonts, sounds or characters.
+
+## Loop
+Do a quest → a grown-up approves it → XP, coins and building blocks → build a world,
+craft gear, adopt pets, redeem real-life rewards.
+
+## Differences from Habitica (deliberate)
+- Grown-up PIN area: quests, rewards, approvals, settings are not child-editable.
+- Approval queue (on by default): self-reported quests pay nothing until approved.
+- Gentle failure: levels are never lost; damage is capped; knock-out costs 20 % of coins.
+- Rest mode (holidays, illness): no damage, streaks are kept.
+- Read-aloud button for early readers. Several children per device.
+- No accounts, no network calls, no ads. Data stays on the device.
+
+## Invariants (each has a test in `tests/logic.test.js`)
+1. A completion pays exactly once; undo reverses exactly what was paid.
+2. Undo/redo cannot farm: block drops are deterministic; spent loot blocks the undo.
+3. Pending entries pay nothing; rejecting pays nothing; a pending daily is not "missed".
+4. Day rollover is idempotent and ignores a clock that moves backwards.
+5. At most 3 hearts lost per missed day, at most the last 3 days are charged.
+6. Rest days cost nothing and do not break streaks.
+7. HP stays in 1..10; coins and blocks never go negative.
+8. A level-up heals once per level, ever.
+9. Habits have a per-day tap limit.
+10. A damaged or hostile backup file is rejected or sanitised, never executed.
+
+## Known limits
+- The PIN is a child lock, not security: anyone with browser dev tools can read the data.
+- One device per family; moving data is by backup file.
+- The day changes at local midnight.
