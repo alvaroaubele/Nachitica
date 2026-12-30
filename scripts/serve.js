@@ -6,8 +6,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
-export function serve(port) {
+// `refuse()` lets a test make the server reject everything, as a firewall would.
+export function serve(port, refuse = () => false) {
   const server = createServer(async (req, res) => {
+    if (refuse()) { res.writeHead(403).end('Forbidden'); return; }
     try {
       let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
       if (path.endsWith('/')) path += 'index.html';

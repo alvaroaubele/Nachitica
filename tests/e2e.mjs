@@ -5,7 +5,8 @@ import { serve } from '../scripts/serve.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 // BASE_URL points the same checks at a deployed copy.
-const server = process.env.BASE_URL ? null : await serve(0);
+let refusing = false;
+const server = process.env.BASE_URL ? null : await serve(0, () => refusing);
 const url = process.env.BASE_URL || `http://localhost:${server.address().port}/`;
 const proxy = process.env.BASE_URL && process.env.HTTPS_PROXY;
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'], ...(proxy ? { proxy: { server: proxy } } : {}) });
@@ -128,6 +129,15 @@ await context.setOffline(true);
 await page.reload();
 assert.equal(await page.locator('.hud').count(), 1, 'loads offline');
 await context.setOffline(false);
+
+// the server refuses everything: the saved copy still opens
+if (server) {
+  refusing = true;
+  await page.reload();
+  assert.equal(await page.locator('.hud').count(), 1, 'loads from cache when the server says 403');
+  refusing = false;
+  errors.length = 0;
+}
 
 // midnight: missed dailies cost hearts
 await page.clock.install({ time: new Date(Date.now() + 2 * 86_400_000) });

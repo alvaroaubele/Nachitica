@@ -7,8 +7,14 @@ self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) 
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const saved = () => caches.match(e.request, { ignoreSearch: true });
   e.respondWith(fetch(e.request).then((res) => {
-    if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy))); }
-    return res;
-  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || Response.error())));
+    if (res.ok) {
+      const copy = res.clone();
+      e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy)));
+      return res;
+    }
+    // A server error or a firewall challenge must not break an app that is already saved.
+    return saved().then((hit) => hit || res);
+  }).catch(() => saved().then((hit) => hit || Response.error())));
 });
