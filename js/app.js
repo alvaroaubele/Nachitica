@@ -105,7 +105,7 @@ function questsView(k) {
 
 // The world itself is drawn behind the page; this is only its heads-up display.
 function worldView(k) {
-  return `<div class="playbar">${btn('tab', '✕', { id: 'quests', cls: 'small', aria: T.exit })}<span class="playhint">${world ? T.buildHelp : T.no3d}</span>${btn('home', '⌂', { cls: 'small', aria: T.goHome })}</div>
+  return `<div class="playbar">${btn('tab', '✕', { id: 'quests', cls: 'small', aria: T.exit })}<span class="playhint">${world ? (window.matchMedia('(hover: hover) and (pointer: fine)').matches ? T.keyHelp : T.buildHelp) : T.no3d}</span>${btn('home', '⌂', { cls: 'small', aria: T.goHome })}</div>
     <div class="hotbar dock">
       ${L.BLOCKS.map((b) => btn('brush', `${img(A.cubeUri(b))}<span>${k.blocks[b]}</span>`, { id: b, cls: `slot ${ui.brush === b ? 'on' : ''}`, aria: `${T.block[b]}: ${k.blocks[b]}` })).join('')}
       ${btn('brush', `${icon('pickaxe')}<span>${T.take}</span>`, { id: '', cls: `slot ${ui.brush === null ? 'on' : ''}`, aria: T.takeAria })}
@@ -231,6 +231,8 @@ function render() {
   const tabs = [['quests', 'scroll', T.quests], ['world', 'cube', T.world], ['shop', 'chest', T.shop], ['hero', 'star', T.hero], ['parent', 'lock', T.grownups]];
   root.innerHTML = playing ? `${hud(k)}${worldView(k)}` : `${hud(k)}<div class="window">${btn('tab', `${icon('cube', 'mini')} ${T.enterWorld}`, { id: 'world', cls: 'good' })}</div><main>${views[ui.tab](k)}</main><nav class="tabs">${tabs.map(([id, art, label]) =>
     btn('tab', `${icon(art)}<span>${label}</span>${id === 'parent' && waiting ? `<em>${waiting}</em>` : ''}`, { id, cls: ui.tab === id ? 'on' : '' })).join('')}</nav>`;
+  const dock = root.querySelector('.dock');
+  if (dock) document.documentElement.style.setProperty('--dock', `${dock.offsetHeight}px`);
   world?.update(k, { missions: missions(k), play: playing, selected: ui.brush });
   root.querySelector('[data-form="task"] select[name="type"]')?.dispatchEvent(new Event('change', { bubbles: true }));
 }
@@ -363,6 +365,10 @@ document.addEventListener('change', async (event) => {
   }
 });
 
+window.addEventListener('resize', () => {
+  const dock = root.querySelector('.dock');
+  if (dock) document.documentElement.style.setProperty('--dock', `${dock.offsetHeight}px`);
+});
 window.addEventListener('storage', (event) => { if (event.key === KEY) { state = load().state; render(); } });
 const tick = () => { if (ui.day !== today()) { newDay(); commit(); } };
 setInterval(tick, 30_000);

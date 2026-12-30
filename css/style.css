@@ -138,8 +138,70 @@ body.playing { overflow: hidden; overscroll-behavior: none; }
 .playing .dock { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(6px + env(safe-area-inset-bottom)); width: min(620px, calc(100% - 12px)); grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .playing .dock .slot { min-height: 50px; padding: 2px; }
 .playing .dock .slot img { width: 26px; height: 26px; }
-.controls { position: fixed; inset: auto 0 calc(148px + env(safe-area-inset-bottom)) 0; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 12px; pointer-events: none; }
+.controls { position: fixed; inset: auto 0 calc(var(--dock, 130px) + 16px + env(safe-area-inset-bottom)) 0; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 12px; pointer-events: none; }
 .controls button { pointer-events: auto; width: 56px; height: 56px; font: 22px Pixel, monospace; color: #fff; background: #1d1b2699; border: 3px solid #ffffffcc; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .controls button:active { background: #ffffff66; }
 .dpad { display: grid; grid-template-columns: repeat(3, 56px); gap: 4px; grid-template-areas: '. up .' 'left down right'; }
 .dpad [data-move="up"] { grid-area: up; } .dpad [data-move="left"] { grid-area: left; } .dpad [data-move="down"] { grid-area: down; } .dpad [data-move="right"] { grid-area: right; }
+
+/* ---- screen shapes ---- */
+/* Wide screens: all blocks in one row. */
+@media (min-width: 700px) {
+  .playing .dock { grid-template-columns: repeat(11, 1fr); width: min(720px, calc(100% - 12px)); }
+  .playing .dock .slot { min-width: 0; }
+}
+/* Mouse and keyboard: no touch arrows. */
+@media (hover: hover) and (pointer: fine) {
+  .controls { display: none; }
+}
+/* Short screens (small phones, any phone held sideways): a compact heads-up display. */
+@media (max-height: 620px) {
+  .playing #app { padding: 4px; }
+  .playhint { visibility: hidden; }
+  .playing .hud { width: min(300px, 100%); margin-bottom: 2px; padding: 4px 8px; font-size: 17px; }
+  .playing .hud .avatar { display: none; }
+  .playing .hud .hearts { margin: 1px 0; }
+  .playing .hud img.heart { max-width: 14px; }
+  .playing .hud .xp { height: 14px; }
+  .playing .hud .xp b { line-height: 10px; font-size: 13px; }
+  .playing .dock { gap: 3px; }
+  .playing .dock .slot { min-height: 40px; min-width: 0; font-size: 14px; }
+  .playing .dock .slot img { width: 20px; height: 20px; }
+  .controls { padding: 0 8px; }
+  .controls button { width: 44px; height: 44px; }
+  .dpad { grid-template-columns: repeat(3, 44px); gap: 3px; }
+  .window { height: 16vh; min-height: 64px; padding-bottom: 8px; }
+  #app > .hud { padding-top: 8px; padding-bottom: 8px; margin-bottom: 8px; }
+  #app > .hud .avatar { width: 52px; height: 52px; }
+  .panel > h2 { font-size: 22px; margin-bottom: 8px; padding: 4px 12px; }
+  .setup img.huge { width: 64px; height: 64px; }
+  .setup h1 { font-size: 36px; }
+}
+/* Sideways and short: the display moves between the two corner buttons, blocks in one row. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .playing .playbar { position: fixed; top: 4px; left: max(6px, env(safe-area-inset-left)); right: max(6px, env(safe-area-inset-right)); width: auto; justify-content: space-between; pointer-events: none; }
+  .playing .playbar .btn { pointer-events: auto; }
+  .playing .dock { grid-template-columns: repeat(11, 1fr); width: min(560px, calc(100% - 12px)); }
+  .controls { padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); }
+}
+
+/* Sideways phones: every line of height goes to the missions. The World tab replaces the window. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .has3d .window { display: none; }
+  #app { padding-bottom: 64px; }
+  #app > .hud { padding: 4px 10px; }
+  #app > .hud .avatar { width: 44px; height: 44px; }
+  #app > .hud .who .wallet { margin-left: 0; }
+  #app > .hud .hearts { margin: 0; }
+  #app > .hud img.heart { max-width: 14px; }
+  #app > .hud .xp { height: 12px; }
+  #app > .hud .xp b { display: none; }
+  #app > .hud .who::after { content: ''; flex: 1; }
+  .panel { padding: 8px; }
+  .panel > h2 { font-size: 19px; margin: -2px auto 6px; padding: 2px 10px; }
+  .quest { padding: 4px 8px; margin-bottom: 4px; }
+  .check { width: 46px; height: 46px; }
+  .tabs { padding-top: 4px; }
+  .tabs .btn { flex-direction: row; gap: 6px; min-height: 40px; }
+  .tabs img { width: 22px; height: 22px; }
+}

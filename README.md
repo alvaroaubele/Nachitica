@@ -15,6 +15,7 @@ Installable web app, works offline, no accounts, no build step. The only library
 ## Test
 
     npm test         # game rules
+    npm run layout   # every screen at phone, tablet and desktop sizes
     npm run e2e      # full app in Chromium (needs Playwright; SHOTS=dir saves screenshots, BASE_URL=... tests a deployed copy)
 
 ## Deploy
