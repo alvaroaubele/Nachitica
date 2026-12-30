@@ -12,7 +12,17 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <canvas id="world" aria-hidden="true"></canvas>
   <div id="app"></div>
+  <div id="controls" class="controls" hidden>
+    <div class="dpad">
+      <button type="button" data-move="up" aria-label="▲">▲</button>
+      <button type="button" data-move="left" aria-label="◀">◀</button>
+      <button type="button" data-move="down" aria-label="▼">▼</button>
+      <button type="button" data-move="right" aria-label="▶">▶</button>
+    </div>
+    <button type="button" class="jump" data-move="jump" aria-label="⤒">⤒</button>
+  </div>
   <div id="overlay" class="overlay" hidden></div>
   <div id="toast" class="toasts" aria-live="polite"></div>
   <noscript>Nachitica needs JavaScript.</noscript>

@@ -3,7 +3,7 @@ const P = {
   k: '#1d1b26', w: '#ffffff', W: '#d9dbe4', g: '#5aa83c', G: '#3b7a27', b: '#4a8fe0', B: '#2d5ea8',
   r: '#e0463c', R: '#9e2b2b', y: '#ffd43b', Y: '#d99a00', o: '#f08a24', O: '#b85c12',
   n: '#8a5a33', N: '#5e3b20', s: '#f2c195', S: '#c98f66', p: '#f27ab0', v: '#8d5bd6', V: '#5e38a0',
-  c: '#6fe3e8', C: '#2ba7b5', a: '#9aa0ad', A: '#666c78',
+  t: '#35b89a', T: '#238a73', x: '#b4604a', X: '#8a4436', c: '#6fe3e8', C: '#2ba7b5', a: '#9aa0ad', A: '#666c78',
 };
 
 function svg(rows, palette = P) {
@@ -41,7 +41,7 @@ const ICONS = {
   crown: ['..........', '..........', 'y...yy...y', 'yy.yyyy.yy', 'yyyyyyyyyy', 'yycyrrycyy', 'yyyyyyyyyy', 'YYYYYYYYYY', '..........', '..........'],
   scroll: ['.nnnnnnnn.', '..wwwwww..', '..wkkkkw..', '..wwwwww..', '..wkkkww..', '..wwwwww..', '..wkkkkw..', '..wwwwww..', '.nnnnnnnn.', '..........'],
   chest: ['..........', '.NNNNNNNN.', 'NnnnnnnnnN', 'NnnnnnnnnN', 'NNNNyyNNNN', 'NnnnyYnnnN', 'NnnnnnnnnN', 'NnnnnnnnnN', 'NNNNNNNNNN', '..........'],
-  cube: ['..gggggg..', '.gggggggg.', 'GGGGGGGGGG', 'nnnnnnnNNN', 'nnNnnnnNNN', 'nnnnnNnNNN', 'nNnnnnnNNN', 'nnnnNnnNNN', 'NNNNNNNNNN', '..........'],
+  cube: ['..tttttt..', '.tttttttt.', 'TTTTTTTTTT', 'xxxxxxxXXX', 'xxXxxxxxXX', 'xxxxxXxXXX', 'xXxxxxxxXX', 'xxxxXxxXXX', 'XXXXXXXXXX', '..........'],
   lock: ['...kkkk...', '..k....k..', '..k....k..', '..k....k..', '.yyyyyyyy.', '.yyykkyyy.', '.yyykkyyy.', '.yyyykyyy.', '.YYYYYYYY.', '..........'],
   speaker: ['..........', '....k...k.', '...kk..k..', 'kkkkk..k.k', 'kkkkk..k.k', 'kkkkk..k.k', 'kkkkk..k.k', '...kk..k..', '....k...k.', '..........'],
 };
@@ -74,8 +74,8 @@ export const heroUri = (skin, crown) => uri(`h:${skin}:${crown}`, () => {
 });
 
 const BLOCK_COLORS = {
-  dirt: ['#8a5a33', '#7a4d2b', '#9a6a40'], grass: ['#8a5a33', '#7a4d2b', '#9a6a40'], wood: ['#a9763f', '#96662f', '#b9854c'],
-  leaf: ['#3f8f2e', '#2f7022', '#55a83f'], stone: ['#8b8f99', '#7a7e88', '#9da1ab'], brick: ['#b5523b', '#a34632', '#c35f47'],
+  dirt: ['#b4604a', '#a45544', '#c06b52'], grass: ['#b4604a', '#a45544', '#c06b52'], wood: ['#a9763f', '#96662f', '#b9854c'],
+  leaf: ['#1f8f7d', '#197c6d', '#31b09b'], stone: ['#a89cc0', '#9d90b5', '#b3a8ca'], brick: ['#b5523b', '#a34632', '#c35f47'],
   glass: ['#bfeaf5', '#b3e2ef', '#cdf0f9'], iron: ['#8b8f99', '#7a7e88', '#9da1ab'], gold: ['#8b8f99', '#7a7e88', '#9da1ab'],
   diamond: ['#8b8f99', '#7a7e88', '#9da1ab'],
 };
@@ -85,7 +85,7 @@ function texture(name, top = false) {
   const colors = BLOCK_COLORS[name] || BLOCK_COLORS.dirt;
   let seed = [...name].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
   const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
-  const palette = { 0: colors[0], 1: colors[1], 2: colors[2], o: ORE[name], g: '#5aa83c', G: '#6dbd4b', d: '#5e3b20', m: '#e8d9c8', w: '#ffffff' };
+  const palette = { 0: colors[0], 1: colors[1], 2: colors[2], o: ORE[name], g: '#35b89a', G: '#55d1ad', d: '#5e3b20', m: '#e8d9c8', w: '#ffffff' };
   const rows = Array.from({ length: 8 }, (_, y) => Array.from({ length: 8 }, (_, x) => {
     if (name === 'grass' && (top || y < 2 || (y === 2 && rnd() < 0.5))) return rnd() < 0.4 ? 'G' : 'g';
     if (name === 'brick' && (y % 4 === 3 || x === (y < 4 ? 3 : 7))) return 'm';

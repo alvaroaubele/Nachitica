@@ -5,7 +5,8 @@ approves them, and they earn XP, coins and blocks to build with.
 
 Live: https://nachitica.vercel.app (every push to the default branch deploys).
 
-Installable web app, works offline, no accounts, no dependencies, no build step.
+Installable web app, works offline, no accounts, no build step. The only library is three.js
+(MIT, bundled in `vendor/`).
 
 ## Run
 
@@ -26,7 +27,9 @@ offline use.
 | `docs/SPEC.md` | Behaviour, invariants, known limits |
 | `js/logic.js` | Game rules, pure functions |
 | `js/app.js` | Screens and actions |
-| `js/art.js` | All art, generated in code |
+| `js/art.js`, `js/textures.js` | All art, generated in code |
+| `js/terrain.js`, `js/world3d.js` | World generation and 3D rendering |
+| `js/questions.js` | Mission titles to spoken questions |
 
 ## Forgotten PIN
 In the browser's developer console on the app's page, this sets it to `0000`:

@@ -14,7 +14,7 @@ const ES = {
   missed: (n, h) => `Quedaron ${n} ${n === 1 ? 'misión' : 'misiones'} sin hacer: −${h} ${h === 1 ? 'corazón' : 'corazones'}.`,
   newDay: '¡Hoy es un nuevo día!', alreadySpent: 'No se puede deshacer: ya se usó o se pagó. Si usaste bloques, recógelos primero.',
   levelUp: (n) => `¡Nivel ${n}!`, heartsFull: 'Tus corazones están llenos otra vez.', yay: '¡Genial!',
-  myWorld: 'Mi mundo', buildHelp: 'Elige un bloque y toca el cielo para construir. Cumple misiones para ganar más bloques.',
+  myWorld: 'Mi mundo', buildHelp: 'Arrastra para mirar. Toca para construir. Toca un cristal para su misión.',
   take: 'quitar', takeAria: 'Recoger bloques', empty: 'vacío', cell: (c, r) => `Columna ${c}, fila ${r}`,
   chest: 'Cofre de premios', chestHelp: 'Premios de verdad. Un adulto los entrega.', noPrizes: 'Pide a un adulto que agregue premios.',
   get: 'Canjear', waitingForYou: 'Por recibir', yours: '¡Es tuyo! Muéstraselo a un adulto.',
@@ -51,6 +51,9 @@ const ES = {
     rewards: ['Salida al cine', '30 minutos más de pantalla', 'Elegir la cena', 'Ir al parque'],
   },
   speech: 'es-US',
+  enterWorld: 'Entrar al mundo', exit: 'Salir del mundo', goHome: 'Volver al inicio', no3d: 'Este dispositivo no puede mostrar el mundo 3D.',
+  askLabel: 'Pregunta que se escucha (opcional)', askHint: '¿Ya tendiste tu cama?', alreadyDone: '¡Esta misión ya está lista!', yesDid: '¡Sí!', notYet: 'Todavía no',
+  noBlocks: 'No te quedan de esos bloques. Cumple misiones para ganar más.', onlyYours: 'Solo puedes quitar los bloques que tú pusiste.',
 };
 
 const EN = {
@@ -64,7 +67,7 @@ const EN = {
   hurt: 'You lost 1 heart. Next time will be better!', knockedOut: 'Out of hearts! You dropped some points and your hearts refilled.',
   missed: (n, h) => `${n} missed mission${n === 1 ? '' : 's'}: −${h} heart${h === 1 ? '' : 's'}.`, newDay: 'Today is a new day!',
   alreadySpent: 'Cannot undo: already used or paid out. If you used blocks, pick them up first.', levelUp: (n) => `Level ${n}!`, heartsFull: 'Your hearts are full again.', yay: 'Yay!',
-  myWorld: 'My World', buildHelp: 'Pick a block, then tap the sky to build. Finish missions to get more blocks.',
+  myWorld: 'My World', buildHelp: 'Drag to look. Tap to build. Tap a crystal for its mission.',
   take: 'take', takeAria: 'Pick up blocks', empty: 'empty', cell: (c, r) => `Column ${c}, row ${r}`,
   chest: 'Treasure chest', chestHelp: 'Real-life prizes. A grown-up hands them over.', noPrizes: 'Ask a grown-up to add prizes.',
   get: 'Get it', waitingForYou: 'Waiting for you', yours: 'Yours! Show a grown-up.', crafting: 'Crafting table', yoursTick: '✔ Yours',
@@ -98,6 +101,9 @@ const EN = {
     rewards: ['Trip to the cinema', '30 more minutes of screen time', 'Pick the dinner', 'Go to the park'],
   },
   speech: 'en-US',
+  enterWorld: 'Enter the world', exit: 'Leave the world', goHome: 'Back to the start', no3d: 'This device cannot show the 3D world.',
+  askLabel: 'Question read aloud (optional)', askHint: 'Did you make your bed?', alreadyDone: 'This mission is already done!', yesDid: 'Yes!', notYet: 'Not yet',
+  noBlocks: 'No blocks of that kind left. Finish missions to earn more.', onlyYours: 'You can only remove blocks you placed.',
 };
 
 export const LANGS = { es: ES, en: EN };

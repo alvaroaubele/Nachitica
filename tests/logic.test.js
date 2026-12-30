@@ -35,7 +35,7 @@ test('2: redo drops the same block; spent loot blocks undo', () => {
   k.coins = 100;
   const [block] = Object.keys(drop);
   k.blocks[block] = 1;
-  L.setCell(k, 0, block);
+  L.setVoxel(k, 1, 8, 1, block);
   assert.equal(L.undo(k, second.entry.id).reason, 'spent');
 });
 
@@ -105,7 +105,7 @@ test('7: knock-out keeps level, costs 20% of coins, nothing goes negative', () =
   assert.equal(L.redeem(k, k.rewards[0].id, D).ok, false);
   assert.equal(L.adopt(k, 'chick').ok, false);
   assert.equal(L.craft(k, 'pickaxe').ok, false);
-  assert.equal(L.setCell(k, 0, 'diamond').ok, false);
+  assert.equal(L.setVoxel(k, 0, 8, 0, 'diamond').ok, false);
 });
 
 test('8: level-up heals only the first time', () => {
@@ -139,9 +139,9 @@ test('10: restore round-trips good data and sanitises bad data', () => {
   assert.deepEqual(L.restoreState(JSON.parse(JSON.stringify(s)), D), s);
   assert.throws(() => L.restoreState({ hello: 1 }, D));
   assert.equal(L.restoreState({ version: 1, pin: 1234, kids: [] }, D).pin, null);
-  const evil = L.restoreState({ version: 1, kids: [{ coins: -5, hp: 1e9, blocks: { dirt: 'x' }, world: ['<img>'], tasks: [null, { type: 'x', effort: 9 }], log: [{ day: 'nope' }] }] }, D);
+  const evil = L.restoreState({ version: 1, kids: [{ coins: -5, hp: 1e9, blocks: { dirt: 'x' }, world: ['<img>'], build: { '1,2,3': '<img>', '999,0,0': 'dirt', nope: 'dirt' }, tasks: [null, { type: 'x', effort: 9 }], log: [{ day: 'nope' }] }] }, D);
   const e = evil.kids[0];
-  assert.deepEqual([e.coins, e.hp, e.blocks.dirt, e.world[0], e.tasks.length, e.tasks[0].effort, e.log.length], [0, 10, 0, null, 1, 1, 0]);
+  assert.deepEqual([e.coins, e.hp, e.blocks.dirt, Object.keys(e.build).length, e.tasks.length, e.tasks[0].effort, e.log.length], [0, 10, 0, 0, 1, 1, 0]);
 });
 
 test('spending: tickets refund, gear and pets', () => {

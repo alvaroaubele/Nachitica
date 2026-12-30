@@ -36,7 +36,20 @@ craft gear, adopt pets, redeem real-life prizes with points.
 9. Habits have a per-day tap limit.
 10. A damaged or hostile backup file is rejected or sanitised, never executed.
 
+## World
+- A first-person 3D voxel world per child, generated from their id: meadow, hills, water, trees,
+  day and night by the clock. Original textures, palette and characters.
+- Only the child's own blocks can be removed, so terrain cannot be mined for free blocks.
+- One crystal per daily mission; tapping it asks the mission's question and can complete it.
+- If WebGL is unavailable, every menu still works.
+
+## Audio
+The speaker button asks a question ("¿Ya tendiste tu cama?"), never reads the title. It is derived
+from the title; a parent can write their own per mission.
+
 ## Known limits
+- The automatic question understands titles that start with a Spanish infinitive; others become
+  "¿Ya cumpliste la misión «…»?".
 - The PIN is a child lock, not security: anyone with browser dev tools can read the data.
 - One device per family; moving data is by backup file.
 - The day changes at local midnight.

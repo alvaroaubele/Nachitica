@@ -1,6 +1,7 @@
 import * as L from './logic.js';
 import * as A from './art.js';
 import { strings } from './i18n.js';
+import { question } from './questions.js';
 import { play, speak } from './sound.js';
 import { load, save, today, KEY } from './store.js';
 
@@ -9,7 +10,8 @@ const overlay = document.getElementById('overlay');
 const toastBox = document.getElementById('toast');
 const loaded = load();
 let state = loaded.state;
-const ui = { tab: 'quests', unlocked: false, brush: null, editing: null, day: today() };
+let world = null;
+const ui = { tab: 'quests', unlocked: false, brush: undefined, editing: null, day: today() };
 let T = strings(state.lang);
 
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -87,7 +89,7 @@ function quest(k, t) {
     ${icon(t.icon, 'qicon')}
     <div class="qtext"><strong>${esc(t.title)}</strong><small>${sub}</small></div>
     ${undoable ? btn('undo', '↩', { id: doneEntry.id, cls: 'small', aria: T.undo }) : ''}
-    ${btn('say', icon('speaker', 'mini'), { id: t.id, cls: 'small', aria: T.readAloud(t.title) })}
+    ${btn('say', icon('speaker', 'mini'), { id: t.id, cls: 'small', aria: T.readAloud(question(t, state.lang)) })}
     ${action}
   </li>`;
 }
@@ -101,16 +103,30 @@ function questsView(k) {
     `<section class="panel"><h2>${name}</h2><ul class="quests">${list.map((t) => quest(k, t)).join('') || `<li class="empty">${empty}</li>`}</ul></section>`).join('')}`;
 }
 
+// The world itself is drawn behind the page; this is only its heads-up display.
 function worldView(k) {
-  return `<section class="panel"><h2>${T.myWorld}</h2>
-    <p>${T.buildHelp}</p>
-    <div class="world">${k.world.map((b, i) => `<button type="button" class="cell" data-a="cell" data-id="${i}" aria-label="${T.cell((i % L.WORLD_W) + 1, Math.floor(i / L.WORLD_W) + 1)}: ${b ? T.block[b] : T.empty}"${b ? ` style="background-image:url('${A.blockUri(b)}')"` : ''}></button>`).join('')}</div>
-    <div class="ground" style="background-image:url('${A.blockUri('grass')}')">${k.pets.map((p) => img(A.petUri(p), 'px critter')).join('')}${img(A.heroUri(k.skin, k.gear.includes('crown')), 'px critter')}</div>
-    <div class="hotbar">
+  return `<div class="playbar">${btn('tab', '✕', { id: 'quests', cls: 'small', aria: T.exit })}<span class="playhint">${world ? T.buildHelp : T.no3d}</span>${btn('home', '⌂', { cls: 'small', aria: T.goHome })}</div>
+    <div class="hotbar dock">
       ${L.BLOCKS.map((b) => btn('brush', `${img(A.cubeUri(b))}<span>${k.blocks[b]}</span>`, { id: b, cls: `slot ${ui.brush === b ? 'on' : ''}`, aria: `${T.block[b]}: ${k.blocks[b]}` })).join('')}
       ${btn('brush', `${icon('pickaxe')}<span>${T.take}</span>`, { id: '', cls: `slot ${ui.brush === null ? 'on' : ''}`, aria: T.takeAria })}
-    </div>
-  </section>`;
+    </div>`;
+}
+
+// One crystal per daily mission of today.
+function missions(k) {
+  return k.tasks.filter((t) => L.isScheduled(t, ui.day)).map((t) => {
+    const entry = L.entriesFor(k, t.id, ui.day)[0];
+    return { id: t.id, icon: t.icon, state: !entry ? 'todo' : entry.status === 'pending' ? 'wait' : 'done' };
+  });
+}
+
+function askMission(id) {
+  const t = kid().tasks.find((x) => x.id === id);
+  if (!t) return;
+  const text = question(t, state.lang);
+  const can = L.canComplete(kid(), t, ui.day);
+  speak(can ? text : T.alreadyDone, T.speech);
+  modal(`${icon(t.icon, 'huge')}<h2>${esc(can ? text : T.alreadyDone)}</h2><div class="row">${can ? btn('answer', T.yesDid, { id, cls: 'good' }) + btn('close', T.notYet) : btn('close', T.yay, { cls: 'good' })}</div>`);
 }
 
 function shopView(k) {
@@ -152,6 +168,7 @@ function taskForm(k) {
     <label>${T.name}<input name="title" maxlength="60" required value="${esc(v.title)}"></label>
     <label>${T.kind}<select name="type">${opt('daily', T.optDaily, v.type)}${opt('habit', T.optHabit, v.type)}${opt('todo', T.optTodo, v.type)}</select></label>
     <label>${T.effort}<select name="effort">${Object.entries(L.LEVELS_OF_EFFORT).map(([n, e]) => opt(n, `${T[`effort${n}`]}: ${T.reward(e.coins)}`, v.effort)).join('')}</select></label>
+    <label>${T.askLabel}<input name="ask" maxlength="100" value="${esc(v.ask || '')}" placeholder="${esc(v.title ? question({ ...v, ask: '' }, state.lang) : T.askHint)}"></label>
     <fieldset data-for="daily"><legend>${T.days}</legend>${T.dayNames.map((d, i) => `<label class="chip"><input type="checkbox" name="days" value="${i}"${v.days.includes(i) ? ' checked' : ''}>${d}</label>`).join('')}</fieldset>
     <fieldset data-for="habit"><legend>${T.habitOptions}</legend><label>${T.perDay}<input name="maxPerDay" type="number" min="1" max="10" value="${v.maxPerDay}"></label><label class="chip"><input type="checkbox" name="bad"${v.bad ? ' checked' : ''}>${T.badHabit}</label></fieldset>
     <fieldset><legend>${T.picture}</legend>${A.ICON_CHOICES.map((n) => `<label class="pick"><input type="radio" name="icon" value="${n}" aria-label="${n}"${v.icon === n ? ' checked' : ''}>${icon(n)}</label>`).join('')}</fieldset>
@@ -201,16 +218,20 @@ function setupView() {
 }
 
 function render() {
+  const playing = ui.tab === 'world' && Boolean(kid());
+  document.body.classList.toggle('playing', playing);
   T = strings(state.lang);
   document.documentElement.lang = state.lang;
   const k = kid();
   if (!k) { root.innerHTML = setupView(); return; }
+  if (ui.brush === undefined) ui.brush = 'grass';
   state.activeKid = k.id;
   const views = { quests: questsView, world: worldView, shop: shopView, hero: heroView, parent: parentView };
   const waiting = state.kids.reduce((n, o) => n + o.tickets.length + o.log.filter((e) => e.status === 'pending').length, 0);
   const tabs = [['quests', 'scroll', T.quests], ['world', 'cube', T.world], ['shop', 'chest', T.shop], ['hero', 'star', T.hero], ['parent', 'lock', T.grownups]];
-  root.innerHTML = `${hud(k)}<main>${views[ui.tab](k)}</main><nav class="tabs">${tabs.map(([id, art, label]) =>
+  root.innerHTML = playing ? `${hud(k)}${worldView(k)}` : `${hud(k)}<div class="window">${btn('tab', `${icon('cube', 'mini')} ${T.enterWorld}`, { id: 'world', cls: 'good' })}</div><main>${views[ui.tab](k)}</main><nav class="tabs">${tabs.map(([id, art, label]) =>
     btn('tab', `${icon(art)}<span>${label}</span>${id === 'parent' && waiting ? `<em>${waiting}</em>` : ''}`, { id, cls: ui.tab === id ? 'on' : '' })).join('')}</nav>`;
+  world?.update(k, { missions: missions(k), play: playing, selected: ui.brush });
   root.querySelector('[data-form="task"] select[name="type"]')?.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
@@ -243,9 +264,10 @@ const actions = {
     if (!r.ok) { play('no', state.sound); if (r.reason === 'spent') toast(T.alreadySpent); return; }
     commit();
   },
-  say(id) { const t = kid().tasks.find((x) => x.id === id); if (t) speak(t.title, T.speech); },
+  say(id) { const t = kid().tasks.find((x) => x.id === id); if (t) speak(question(t, state.lang), T.speech); },
   brush(id) { ui.brush = id || null; render(); },
-  cell(id) { if (L.setCell(kid(), Number(id), ui.brush).ok) { play('place', state.sound); commit(); } },
+  home() { world?.home(); },
+  answer(id) { closeModal(); actions.do(id); },
   redeem(id) { if (L.redeem(kid(), id, ui.day).ok) { play('coin', state.sound); toast(T.yours); commit(); } },
   craft(id) { if (L.craft(kid(), id).ok) { play('level', state.sound); toast(T.crafted(T.gear[id][0])); commit(); } },
   potion() { if (L.drinkPotion(kid()).ok) { play('coin', state.sound); commit(); } },
@@ -353,5 +375,19 @@ for (const b of ['dirt', 'grass', 'stone']) document.body.style.setProperty(`--t
 newDay();
 if (state.kids.length) save(state);
 render();
+
+// The 3D world loads after the menus, so they work even where WebGL does not.
+import('./world3d.js').then(({ createWorld }) => {
+  world = createWorld(document.getElementById('world'), document.getElementById('controls'), {
+    onBlock(x, y, z, block) {
+      if (L.setVoxel(kid(), x, y, z, block).ok) { play('place', state.sound); commit(); } else if (block) { play('no', state.sound); toast(T.noBlocks); }
+    },
+    onFixed() { toast(T.onlyYours); },
+    onMission: askMission,
+  });
+  window.nachiticaWorld = world;
+  document.body.classList.add('has3d');
+  render();
+}).catch((error) => console.warn('3D world unavailable:', error.message));
 if (loaded.warning) toast(T[loaded.warning]);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

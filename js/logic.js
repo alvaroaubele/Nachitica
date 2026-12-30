@@ -1,9 +1,9 @@
 // Pure game rules. No DOM, no storage, no clock: every function takes the day it needs.
 import { LANGS, strings } from './i18n.js';
+import { GROUND, cellKey, inBounds } from './terrain.js';
 
 export const MAX_HP = 10;
-export const WORLD_W = 12;
-export const WORLD_H = 8;
+const MAX_BUILD = 3000;
 export const BLOCKS = ['dirt', 'grass', 'wood', 'leaf', 'stone', 'brick', 'glass', 'iron', 'gold', 'diamond'];
 export const LEVELS_OF_EFFORT = {
   1: { xp: 10, coins: 5, drops: ['dirt', 'grass', 'wood', 'leaf'] },
@@ -60,6 +60,7 @@ export function createTask(fields, today) {
     effort: [1, 2, 3].includes(Number(fields.effort)) ? Number(fields.effort) : 1,
     days: days.length ? days : [0, 1, 2, 3, 4, 5, 6],
     bad: type === 'habit' && Boolean(fields.bad),
+    ask: String(fields.ask || '').trim().slice(0, 100),
     maxPerDay: Math.min(10, Math.max(1, Math.trunc(Number(fields.maxPerDay)) || 3)),
     createdDay: fields.createdDay || today,
     doneDay: fields.doneDay || null,
@@ -80,7 +81,7 @@ export function createKid(name, today, starter = true, lang = 'es') {
     hp: MAX_HP,
     healedLevel: 1,
     blocks: Object.fromEntries(BLOCKS.map((b) => [b, b === 'grass' || b === 'dirt' ? 4 : 0])),
-    world: Array(WORLD_W * WORLD_H).fill(null),
+    build: {},
     gear: [],
     pets: [],
     pet: null,
@@ -309,18 +310,34 @@ export function paySoles(kid) {
   return { ok: true };
 }
 
-// block === null picks up the cell
-export function setCell(kid, index, block) {
-  if (!Number.isInteger(index) || index < 0 || index >= kid.world.length) return { ok: false };
-  const old = kid.world[index];
+// The child's own blocks in the 3D world, keyed "x,y,z". block === null picks one up.
+export function setVoxel(kid, x, y, z, block) {
+  if (![x, y, z].every(Number.isInteger) || !inBounds(x, y, z)) return { ok: false };
+  const key = cellKey(x, y, z);
+  const old = kid.build[key] ?? null;
   if (old === block) return { ok: false };
   if (block !== null) {
-    if (!BLOCKS.includes(block) || kid.blocks[block] < 1) return { ok: false };
+    if (!BLOCKS.includes(block) || kid.blocks[block] < 1 || Object.keys(kid.build).length >= MAX_BUILD) return { ok: false };
     kid.blocks[block]--;
+    kid.build[key] = block;
+  } else {
+    delete kid.build[key];
   }
   if (old) kid.blocks[old]++;
-  kid.world[index] = block;
   return { ok: true };
+}
+
+// Keeps valid blocks only. Saves from the flat 12×8 world become a wall behind the meadow.
+function cleanBuild(k) {
+  const build = {};
+  if (Array.isArray(k.world)) {
+    k.world.slice(0, 96).forEach((b, i) => { if (BLOCKS.includes(b)) build[cellKey(18 + (i % 12), GROUND + 7 - Math.floor(i / 12), 18)] = b; });
+  }
+  for (const [key, b] of Object.entries(k.build ?? {}).slice(0, MAX_BUILD)) {
+    const p = key.split(',').map(Number);
+    if (p.length === 3 && p.every(Number.isInteger) && inBounds(...p) && cellKey(...p) === key && BLOCKS.includes(b)) build[key] = b;
+  }
+  return build;
 }
 
 // ---- persistence shape ----
@@ -361,7 +378,7 @@ function cleanKid(k, today) {
     hp: int(k.hp, 1, MAX_HP, MAX_HP),
     healedLevel: int(k.healedLevel, 1, 1e6, levelInfo(xp).level),
     blocks: Object.fromEntries(BLOCKS.map((b) => [b, int(k.blocks?.[b], 0, 1e6, 0)])),
-    world: base.world.map((_, i) => (BLOCKS.includes(k.world?.[i]) ? k.world[i] : null)),
+    build: cleanBuild(k),
     gear: Object.keys(GEAR).filter((g) => k.gear?.includes?.(g)),
     pets: Object.keys(PETS).filter((p) => k.pets?.includes?.(p)),
     pet: PETS[k.pet] && k.pets?.includes?.(k.pet) ? k.pet : null,

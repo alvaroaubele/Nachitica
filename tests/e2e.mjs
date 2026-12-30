@@ -8,8 +8,14 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const server = process.env.BASE_URL ? null : await serve(0);
 const url = process.env.BASE_URL || `http://localhost:${server.address().port}/`;
 const proxy = process.env.BASE_URL && process.env.HTTPS_PROXY;
-const browser = await chromium.launch(proxy ? { proxy: { server: proxy } } : {});
-const context = await browser.newContext({ viewport: { width: 414, height: 896 }, deviceScaleFactor: 2 });
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'], ...(proxy ? { proxy: { server: proxy } } : {}) });
+// A time zone where it is currently about midday, so screenshots show the day sky.
+const offset = ((new Date().getUTCHours() - 11 + 36) % 24) - 12;
+const context = await browser.newContext({ viewport: { width: 414, height: 896 }, deviceScaleFactor: 2, timezoneId: `Etc/GMT${offset >= 0 ? '+' : ''}${offset}` });
+await context.addInitScript(() => {
+  window.spoken = [];
+  window.speechSynthesis.speak = (u) => window.spoken.push(u.text);
+});
 const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -30,6 +36,7 @@ await page.fill('[data-form="setup"] [name="name"]', '<b>Nachi</b>');
 await page.fill('[data-form="setup"] [name="pin"]', '2468');
 await shot('1-setup');
 await page.click('text=Empezar la aventura');
+await page.waitForFunction(() => window.nachiticaWorld);
 assert.equal(await page.textContent('.who strong'), '<b>Nachi</b>', 'names are escaped');
 
 // pending approval pays nothing
@@ -74,17 +81,37 @@ assert.ok((await saved()).kids[0].coins > 40);
 await tab('quests');
 assert.equal(levelUps > 0, true, 'level-up popup shown');
 
-// build
+// the question is what gets read aloud
+await page.click('[aria-label="Leer en voz alta: ¿Ya ayudaste en casa?"]');
+assert.equal((await page.evaluate(() => window.spoken)).at(-1), '¿Ya ayudaste en casa?');
+
+// the 3D world: place a block by tapping the ground, pick it up again, walk
 await tab('world');
-await page.click('.hotbar [data-id="grass"]');
-for (const cell of [85, 86, 87, 88, 73, 76]) {
-  const left = (await saved()).kids[0].blocks.grass;
-  if (!left) await page.click('.hotbar [data-id="dirt"]');
-  await page.click(`.cell[data-id="${cell}"]`);
-}
-assert.ok((await saved()).kids[0].world[85]);
+await page.waitForFunction(() => window.nachiticaWorld);
+await page.waitForTimeout(4000); // let the reward popups leave
 await shot('5-world');
+const before = (await saved()).kids[0];
+await page.click('.hotbar [data-id="dirt"]');
+const spot = await page.evaluate(() => window.nachiticaWorld.project(25.5, 6, 27.5));
+await page.mouse.click(spot.x, spot.y);
+const placed = (await saved()).kids[0];
+assert.equal(Object.keys(placed.build).length, Object.keys(before.build).length + 1, 'block placed in 3D');
+assert.equal(placed.blocks.dirt, before.blocks.dirt - 1);
+await page.click('.hotbar [data-id=""]');
+await page.waitForTimeout(200);
+const [key] = Object.keys(placed.build);
+const [bx, by, bz] = key.split(',').map(Number);
+const top = await page.evaluate(([x, y, z]) => window.nachiticaWorld.project(x + 0.5, y + 1, z + 0.5), [bx, by, bz]);
+await page.mouse.click(top.x, top.y);
+assert.equal(Object.keys((await saved()).kids[0].build).length, 0, 'block picked up');
+const start = await page.evaluate(() => window.nachiticaWorld.position());
+await page.keyboard.down('KeyW');
+await page.waitForTimeout(700);
+await page.keyboard.up('KeyW');
+assert.ok((await page.evaluate(() => window.nachiticaWorld.position()))[2] < start[2] - 0.5, 'player walked');
+await shot('8-walking');
 assert.equal(await overflow(), 0, 'no horizontal scroll in world view');
+await page.click('[aria-label="Salir del mundo"]');
 
 await tab('shop');
 await page.locator('.card', { hasText: 'Elegir la cena' }).locator('button').click();
@@ -119,7 +146,11 @@ await page.click('text=Language: English');
 
 // narrow phone
 await page.setViewportSize({ width: 320, height: 640 });
-for (const id of ['quests', 'world', 'shop', 'hero']) { await tab(id); assert.equal(await overflow(), 0, `no overflow at 320px: ${id}`); }
+for (const id of ['quests', 'world', 'shop', 'hero']) {
+  await tab(id);
+  assert.equal(await overflow(), 0, `no overflow at 320px: ${id}`);
+  if (id === 'world') { await shot('9-narrow-world'); await page.click('[aria-label="Salir del mundo"]'); }
+}
 
 assert.deepEqual(errors, []);
 await browser.close();
