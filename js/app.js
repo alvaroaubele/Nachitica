@@ -18,8 +18,8 @@ const img = (src, cls = 'px') => `<img class="${cls}" src="${src}" alt="">`;
 const icon = (name, cls) => img(A.iconUri(name), cls);
 const btn = (action, label, { id = '', cls = '', disabled = false, aria = '' } = {}) =>
   `<button type="button" class="btn ${cls}" data-a="${action}" data-id="${esc(id)}"${disabled ? ' disabled' : ''}${aria ? ` aria-label="${esc(aria)}"` : ''}>${label}</button>`;
-const coins = (n) => `<span class="amount" title="${T.points}">${icon('coin', 'mini')}${n}</span>`;
-const suns = (n) => `<span class="amount" title="${T.suns}">${icon('sun', 'mini')}${n}</span>`;
+const coins = (n) => `<span class="amount" title="${T.points}">${icon('gem', 'mini')}${n}</span>`;
+const soles = (n) => `<span class="amount" title="${T.soles}">${icon('sol', 'mini')}${T.money(n)}</span>`;
 const blockList = (blocks) => Object.entries(blocks).map(([b, c]) => `<span class="amount">${img(A.cubeUri(b), 'mini')}${c}</span>`).join('');
 
 function toast(html) {
@@ -60,7 +60,7 @@ function hud(k) {
   return `<header class="hud panel">
     <button type="button" class="avatar" data-a="tab" data-id="hero" aria-label="${T.myHero}">${img(A.heroUri(k.skin, k.gear.includes('crown')))}${k.pet ? img(A.petUri(k.pet), 'px pet') : ''}</button>
     <div class="stats">
-      <div class="who"><strong>${esc(k.name)}</strong><span>${T.level(lv.level)}</span><span class="wallet">${suns(k.suns)}${coins(k.coins)}</span></div>
+      <div class="who"><strong>${esc(k.name)}</strong><span>${T.level(lv.level)}</span><span class="wallet">${soles(k.soles)}${coins(k.coins)}</span></div>
       <div class="hearts" role="img" aria-label="${T.hearts(k.hp, L.MAX_HP)}">${hearts}</div>
       <div class="xp" role="progressbar" aria-label="${T.xp}" aria-valuenow="${lv.into}" aria-valuemax="${lv.need}"><i style="width:${(100 * lv.into) / lv.need}%"></i><b>${lv.into} / ${lv.need} XP</b></div>
     </div>
@@ -171,8 +171,8 @@ function parentView(k) {
     ${pending.length > 1 ? btn('approve-all', T.approveAll, { cls: 'good' }) : ''}
     <h3>${T.toHandOver}</h3>
     ${rows(tickets.map(([o, t]) => row(icon(t.icon, 'qicon'), t.title, `${esc(o.name)} · ${T.pointCount(t.cost)}`, btn('give', T.given, { id: `${o.id}|${t.id}`, cls: 'good' }) + btn('refund', T.refund, { id: `${o.id}|${t.id}` }))), T.noTickets)}
-    <h3>${T.sunsTitle}</h3>
-    ${rows(state.kids.map((o) => row(icon('sun', 'qicon'), o.name, T.sunCount(o.suns), o.suns ? btn('pay-suns', T.paySuns, { id: o.id }) : '')), '')}
+    <h3>${T.moneyTitle}</h3>
+    ${rows(state.kids.map((o) => row(icon('sol', 'qicon'), o.name, T.money(o.soles), o.soles ? btn('pay-soles', T.paySoles, { id: o.id }) : '')), '')}
     ${bad.length ? `<h3>${T.lostToday}</h3>${rows(bad.map((e) => row(icon(e.icon, 'qicon'), e.title, esc(k.name), btn('undo', T.undo, { id: e.id }))), '')}` : ''}
   </section>
   <section class="panel"><h2>${T.questsOf(esc(k.name))}</h2>
@@ -217,14 +217,14 @@ function render() {
 // ---------- actions ----------
 function celebrate(r) {
   play(r.levelUp ? 'level' : 'done', state.sound);
-  toast(`<strong>${T.complete}</strong><span>${suns(`+${r.suns}`)}${coins(`+${r.coins}`)}${blockList(r.blocks)}</span>`);
+  toast(`<strong>${T.complete}</strong><span>${soles(r.soles)}${coins(`+${r.coins}`)}${blockList(r.blocks)}</span>`);
   if (r.levelUp) modal(`${icon('star', 'huge')}<h2>${T.levelUp(r.levelUp)}</h2><p>${T.heartsFull}</p>${btn('close', T.yay, { cls: 'good' })}`);
 }
 
 const askPin = () => modal(`<h2>${T.pinTitle}</h2><form data-form="unlock" class="form"><label>${T.pin}<input name="pin" type="password" inputmode="numeric" maxlength="4" required autocomplete="off"></label><div class="row"><button class="btn good">${T.open}</button>${btn('close', T.cancel)}</div></form>`);
 
 const pair = (id) => { const [k, e] = id.split('|'); return [state.kids.find((o) => o.id === k), e]; };
-const parentOnly = new Set(['approve', 'reject', 'approve-all', 'give', 'refund', 'edit', 'cancel-edit', 'del-task', 'del-reward', 'toggle', 'rest', 'export', 'del-kid', 'lock', 'pay-suns']);
+const parentOnly = new Set(['approve', 'reject', 'approve-all', 'give', 'refund', 'edit', 'cancel-edit', 'del-task', 'del-reward', 'toggle', 'rest', 'export', 'del-kid', 'lock', 'pay-soles']);
 
 const actions = {
   tab(id) { ui.tab = id; ui.editing = null; if (id !== 'parent') ui.unlocked = false; render(); window.scrollTo(0, 0); },
@@ -258,7 +258,7 @@ const actions = {
   'approve-all'() { for (const k of state.kids) for (const e of k.log.filter((x) => x.status === 'pending')) L.approve(k, e.id); play('coin', state.sound); commit(); },
   give(id) { const [k, t] = pair(id); if (k && L.settleTicket(k, t, true).ok) commit(); },
   refund(id) { const [k, t] = pair(id); if (k && L.settleTicket(k, t, false).ok) commit(); },
-  'pay-suns'(id) { const k = state.kids.find((o) => o.id === id); if (k?.suns && confirm(T.confirmPay(k.name, k.suns))) { L.paySuns(k); commit(); } },
+  'pay-soles'(id) { const k = state.kids.find((o) => o.id === id); if (k?.soles && confirm(T.confirmPay(k.name, k.soles))) { L.paySoles(k); commit(); } },
   lang() { state.lang = state.lang === 'es' ? 'en' : 'es'; if (state.kids.length) commit(); else render(); },
   edit(id) { ui.editing = id; render(); root.querySelector('[data-form="task"]').scrollIntoView(); },
   'cancel-edit'() { ui.editing = null; render(); },

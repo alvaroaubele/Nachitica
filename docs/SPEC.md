@@ -5,14 +5,14 @@ rewards, character progression) with an original blocky pixel world. No third-pa
 names, art, fonts, sounds or characters.
 
 ## Loop
-Do a mission → a grown-up approves it → 1 sun, points, XP and building blocks → build a world,
+Do a mission → a grown-up approves it → S/ 1, points, XP and building blocks → build a world,
 craft gear, adopt pets, redeem real-life prizes with points.
 
 ## Parent requirements (mother's feedback)
 - Minecraft-like look; tasks are called missions.
 - Recurring everyday missions (make the bed, clean something) and occasional special ones (read a book).
-- 1 sun per mission. It works as a star chart or as money owed (1 sol): a grown-up hands the suns
-  over, which resets the counter. Which of the two is meant is still to be confirmed.
+- S/ 1 (one Peruvian sol, real money) per approved mission. A grown-up pays and marks it paid,
+  which resets the amount owed. Confirmed: soles are money, not stickers. Points are separate.
 - Points to exchange for prizes (cinema, extra screen time).
 - Spanish by default, English available.
 

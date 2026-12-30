@@ -16,12 +16,12 @@ function svg(rows, palette = P) {
 }
 
 const ICONS = {
-  sun: ['....yy....', '.y..yy..y.', '..y....y..', '...yyyy...', 'yy.ywyy.yy', 'yy.yyyy.yy', '...yyyy...', '..y....y..', '.y..yy..y.', '....yy....'],
+  sol: ['...YYYY...', '.YYyyyyYY.', '.YyNNNNyY.', 'YyyNyyyyyY', 'YyyNNNNyyY', 'YyyyyyNyyY', 'YyyyyyNyyY', '.YyNNNNyY.', '.YYyyyyYY.', '...YYYY...'],
+  gem: ['....GG....', '...GwgG...', '..GwgggG..', '.GwggggGG.', '.GgggggGG.', '.GgggggGG.', '.GgggggGG.', '..GggGGG..', '...GGGG...', '....GG....'],
   ticket: ['..........', '..........', 'rrrrrrrrrr', 'rwwwrwwwwr', '.rrrrrrrr.', '.rwwrwwwr.', 'rrrrrrrrrr', 'rrrrrrrrrr', '..........', '..........'],
   star: ['....yy....', '....yy....', '...yyyy...', 'yyyyyyyyyy', '.yyyyyyyy.', '..yyyyyy..', '..yyyyyy..', '.yyyYYyyy.', '.yyY..Yyy.', '.YY....YY.'],
   heart: ['..........', '.rr....rr.', 'rwrr..rrrr', 'rwrrrrrrrr', 'rrrrrrrrrr', '.rrrrrrrr.', '..rrrrrr..', '...rrrr...', '....rr....', '..........'],
   heartEmpty: ['..........', '.aa....aa.', 'aAAa..aAAa', 'aAAAaaAAAa', 'aAAAAAAAAa', '.aAAAAAAa.', '..aAAAAa..', '...aAAa...', '....aa....', '..........'],
-  coin: ['...YYYY...', '..YyyyyY..', '.YywyyyyY.', '.YwyyYyyY.', '.YyyYyyyY.', '.YyyYyyyY.', '.YyyyYyyY.', '.YyyyyyyY.', '..YyyyyY..', '...YYYY...'],
   tooth: ['.kkk..kkk.', 'kwwwkkwwWk', 'kwwwwwwwWk', 'kwwwwwwwWk', 'kwwwwwwwWk', '.kwwwwwWk.', '.kwwkkwWk.', '.kwwk.kWk.', '..kk...kk.', '..........'],
   bed: ['..........', 'N.........', 'N.........', 'NwwwRRRRRR', 'NwwwrrrrrN', 'NWWWrrrrrN', 'NnnnnnnnnN', 'NNNNNNNNNN', 'N........N', '..........'],
   book: ['..........', '.BBBBBBBB.', '.BbbbbbbB.', '.BbwwwwbB.', '.BbbbbbbB.', '.BbwwwbbB.', '.BbbbbbbB.', '.BBBBBBBB.', '.BwwwwwwB.', '.BBBBBBBB.'],

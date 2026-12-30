@@ -49,9 +49,9 @@ await page.click('.modal .btn.good');
 await shot('3-approve');
 await page.click('text=Aprobar todo');
 assert.equal((await saved()).kids[0].coins, 10);
-assert.equal((await saved()).kids[0].suns, 2, 'one sun per mission');
-await page.click('text=Entregar soles');
-assert.equal((await saved()).kids[0].suns, 0);
+assert.equal((await saved()).kids[0].soles, 2, 'S/ 1 per mission');
+await page.click('text=Pagar');
+assert.equal((await saved()).kids[0].soles, 0);
 
 // add a quest; turn approval off
 await page.fill('[data-form="task"] [name="title"]', 'Dar de comer al pez');

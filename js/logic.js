@@ -76,7 +76,7 @@ export function createKid(name, today, starter = true, lang = 'es') {
     skin: 0,
     xp: 0,
     coins: 0,
-    suns: 0,
+    soles: 0,
     hp: MAX_HP,
     healedLevel: 1,
     blocks: Object.fromEntries(BLOCKS.map((b) => [b, b === 'grass' || b === 'dirt' ? 4 : 0])),
@@ -178,11 +178,11 @@ function payOut(kid, entry) {
   const count = kid.gear.includes('pickaxe') ? 2 : 1;
   kid.xp += effort.xp;
   kid.coins += effort.coins;
-  kid.suns += 1;
+  kid.soles += 1;
   kid.blocks[block] += count;
   const heal = entry.type === 'daily' ? Math.min(1, MAX_HP - kid.hp) : 0;
   kid.hp += heal;
-  entry.grant = { xp: effort.xp, coins: effort.coins, suns: 1, blocks: { [block]: count }, hp: heal };
+  entry.grant = { xp: effort.xp, coins: effort.coins, soles: 1, blocks: { [block]: count }, hp: heal };
   entry.status = 'approved';
   const { level } = levelInfo(kid.xp);
   let levelUp = 0;
@@ -213,7 +213,7 @@ export function complete(kid, taskId, today, needsApproval) {
   if (task.bad) {
     const result = changeHp(kid, -1);
     entry.status = 'approved';
-    entry.grant = { xp: 0, coins: result.coins, suns: 0, blocks: {}, hp: result.hp };
+    entry.grant = { xp: 0, coins: result.coins, soles: 0, blocks: {}, hp: result.hp };
     return { ok: true, entry, hurt: true, knockedOut: result.knockedOut };
   }
   if (needsApproval) return { ok: true, entry, pending: true };
@@ -244,11 +244,11 @@ export function undo(kid, entryId) {
   const entry = kid.log[i];
   const g = entry.grant;
   if (g) {
-    const spent = kid.coins < g.coins || kid.suns < g.suns || Object.entries(g.blocks).some(([b, c]) => kid.blocks[b] < c);
+    const spent = kid.coins < g.coins || kid.soles < g.soles || Object.entries(g.blocks).some(([b, c]) => kid.blocks[b] < c);
     if (spent) return { ok: false, reason: 'spent' };
     kid.xp = Math.max(0, kid.xp - g.xp);
     kid.coins -= g.coins;
-    kid.suns -= g.suns;
+    kid.soles -= g.soles;
     for (const [b, c] of Object.entries(g.blocks)) kid.blocks[b] -= c;
     kid.hp = Math.min(MAX_HP, Math.max(1, kid.hp - g.hp));
   }
@@ -302,10 +302,10 @@ export function drinkPotion(kid) {
   return { ok: true };
 }
 
-// The grown-up has handed over the suns (money or stickers): the counter restarts.
-export function paySuns(kid) {
-  if (!kid.suns) return { ok: false };
-  kid.suns = 0;
+// Soles are real money (Peruvian currency). The grown-up has paid: the amount owed restarts at 0.
+export function paySoles(kid) {
+  if (!kid.soles) return { ok: false };
+  kid.soles = 0;
   return { ok: true };
 }
 
@@ -341,7 +341,7 @@ function cleanEntry(e) {
     grant: status === 'approved' && g ? {
       xp: int(g.xp, 0, 1000, 0),
       coins: int(g.coins, -1e6, 1000, 0),
-      suns: int(g.suns, 0, 1, 0),
+      soles: int(g.soles ?? g.suns, 0, 1, 0),
       blocks: Object.fromEntries(BLOCKS.filter((b) => g.blocks?.[b]).map((b) => [b, int(g.blocks[b], 0, 10, 0)])),
       hp: int(g.hp, -MAX_HP, MAX_HP, 0),
     } : null,
@@ -357,7 +357,7 @@ function cleanKid(k, today) {
     skin: int(k.skin, 0, 5, 0),
     xp,
     coins: int(k.coins, 0, 1e9, 0),
-    suns: int(k.suns, 0, 1e9, 0),
+    soles: int(k.soles ?? k.suns, 0, 1e9, 0),
     hp: int(k.hp, 1, MAX_HP, MAX_HP),
     healedLevel: int(k.healedLevel, 1, 1e6, levelInfo(xp).level),
     blocks: Object.fromEntries(BLOCKS.map((b) => [b, int(k.blocks?.[b], 0, 1e6, 0)])),
