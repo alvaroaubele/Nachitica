@@ -1,11 +1,11 @@
 {
   "name": "Nachitica",
   "short_name": "Nachitica",
-  "description": "Quests and habits for kids, with a blocky world to build.",
+  "description": "Misiones de verdad para niños y niñas, y un valle de arcilla para construir.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#2b2233",
-  "theme_color": "#2b2233",
+  "background_color": "#4FB0E6",
+  "theme_color": "#4FB0E6",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }

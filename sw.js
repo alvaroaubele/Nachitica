@@ -1,7 +1,7 @@
 // Network first, cache as offline fallback: updates arrive without version bumps.
 const CACHE = 'nachitica';
-const SHELL = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/logic.js', 'js/art.js', 'js/terrain.js', 'js/questions.js', 'js/textures.js', 'js/world3d.js', 'vendor/three.min.js', 'js/i18n.js', 'js/sound.js', 'js/store.js',
-  'fonts/jersey-15-latin-400-normal.woff2', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const SHELL = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/logic.js', 'js/art.js', 'js/fx.js', 'js/terrain.js', 'js/questions.js', 'js/textures.js', 'js/world3d.js', 'vendor/three.min.js', 'js/i18n.js', 'js/sound.js', 'js/store.js',
+  'fonts/baloo-2-latin-wght-normal.woff2', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));

@@ -1,31 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
-  <meta name="theme-color" content="#2b2233">
+  <meta name="theme-color" content="#4FB0E6">
   <title>Nachitica</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preload" href="fonts/baloo-2-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <canvas id="world" aria-hidden="true"></canvas>
-  <div id="app"><p class="panel center">Cargando Nachitica… Si no aparece en unos segundos, recarga la página.</p></div>
+  <div id="app"><p class="sheet center">Cargando Nachitica… Si no aparece en unos segundos, recarga la página.</p></div>
   <div id="controls" class="controls" hidden>
-    <div class="dpad">
-      <button type="button" data-move="up" aria-label="▲">▲</button>
-      <button type="button" data-move="left" aria-label="◀">◀</button>
-      <button type="button" data-move="down" aria-label="▼">▼</button>
-      <button type="button" data-move="right" aria-label="▶">▶</button>
-    </div>
-    <button type="button" class="jump" data-move="jump" aria-label="⤒">⤒</button>
+    <div class="stick" aria-hidden="true"><i></i></div>
+    <button type="button" class="jump" data-move="jump"></button>
   </div>
-  <div id="overlay" class="overlay" hidden></div>
-  <div id="toast" class="toasts" aria-live="polite"></div>
-  <noscript>Nachitica needs JavaScript.</noscript>
+  <dialog id="overlay"></dialog>
+  <div id="toast" class="toasts" popover="manual" role="status"></div>
+  <div id="fx" class="fx" aria-hidden="true"></div>
+  <noscript>Nachitica necesita JavaScript.</noscript>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

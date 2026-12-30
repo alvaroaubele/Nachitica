@@ -1,77 +1,49 @@
-// Original 16×16 block textures painted on a canvas from seeded noise.
-export const TILE = 16;
-const PAD = 8;
+// Smooth clay surfaces for the 3D blocks: flat colour plus one or two large painted shapes.
+import { CLAY } from './art.js';
+
+const TILE = 128;
+const PAD = 32;
 const CELL = TILE + PAD * 2;
-const COLS = 8;
+const COLS = 5;
+export const TILES = ['grass', 'dirt', 'clay', 'dirtBand', 'stone', 'stoneBand', 'sand', 'snow', 'woodTop', 'wood', 'leaf', 'blossom', 'brick', 'glass', 'iron', 'gold', 'diamond'];
+export const faceTile = (block, face) => (block === 'wood' && face !== 1 ? 'woodTop' : block); // face: 0 top, 1 side, 2 bottom
 
-export const TILES = ['grassTop', 'grassSide', 'dirt', 'stone', 'sand', 'snow', 'snowSide', 'woodTop', 'woodSide', 'leaf', 'blossom', 'brick', 'glass', 'iron', 'gold', 'diamond', 'water'];
-export const FACES = {
-  grass: ['grassTop', 'grassSide', 'dirt'], snow: ['snow', 'snowSide', 'dirt'], wood: ['woodTop', 'woodSide', 'woodTop'],
+const PAINT = {
+  // A child's clay block carries one woven band; the hills alternate whole bands instead.
+  dirt: (d, [, , , accent]) => { d.rect(0, 50, 128, 28, accent, 0.9); },
+  wood: (d, [, light, dark]) => { d.rect(0, 22, 128, 24, dark, 0.55); d.rect(0, 80, 128, 24, dark, 0.55); d.rect(0, 52, 128, 10, light, 0.6); },
+  woodTop: (d, [, , dark, accent]) => { d.circle(64, 64, 50, accent); d.circle(64, 64, 34, dark, 0.45); d.circle(64, 64, 20, accent); },
+  leaf: (d, [, light]) => { d.circle(34, 38, 20, light, 0.5); d.circle(92, 84, 24, light, 0.5); d.circle(88, 28, 11, light, 0.35); },
+  blossom: (d) => { d.circle(36, 40, 20, '#FFC3D6', 0.8); d.circle(90, 86, 23, '#FFC3D6', 0.8); d.circle(94, 30, 9, '#FFF3E2', 0.9); d.circle(34, 96, 8, '#FFF3E2', 0.9); },
+  stone: (d, [, light]) => { d.round(20, 28, 54, 26, 13, light, 0.55); d.round(58, 76, 48, 22, 11, light, 0.55); },
+  brick: (d, [, , , accent]) => { for (const y of [40, 82]) d.rect(0, y, 128, 7, accent); d.rect(61, 0, 7, 40, accent); d.rect(28, 47, 7, 35, accent); d.rect(94, 47, 7, 35, accent); d.rect(61, 89, 7, 39, accent); },
+  iron: (d, [, , dark, accent]) => { d.circle(64, 68, 34, dark, 0.6); d.circle(64, 64, 34, accent); d.circle(53, 52, 10, '#FFE0CC'); },
+  gold: (d, [, , dark, accent]) => { d.round(32, 36, 64, 64, 20, dark, 0.6); d.round(32, 32, 64, 64, 20, accent); d.round(43, 42, 20, 16, 8, '#FFF0C2'); },
+  diamond: (d, [, , dark, accent]) => { d.poly([[64, 24], [106, 68], [64, 112], [22, 68]], dark, 0.7); d.poly([[64, 20], [106, 64], [64, 108], [22, 64]], accent); d.poly([[64, 20], [80, 64], [64, 108], [22, 64]], '#C9FFF8'); },
 };
-export const faceTile = (block, face) => FACES[block]?.[face] ?? block; // face: 0 top, 1 side, 2 bottom
-
-function paint(ctx, name, x0, y0) {
-  let seed = [...name].reduce((a, c) => (a * 33 + c.charCodeAt(0)) >>> 0, 5381);
-  const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
-  const dot = (x, y, color) => { ctx.fillStyle = color; ctx.fillRect(x0 + x, y0 + y, 1, 1); };
-  const speckle = (colors) => {
-    for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) dot(x, y, colors[Math.floor(rnd() * colors.length)]);
-  };
-  const dirt = ['#b4604a', '#c06b52', '#a45544', '#ba654e'];
-  const grass = ['#35b89a', '#40c4a4', '#2fac90', '#3bbe9f', '#55d1ad'];
-  const stone = ['#a89cc0', '#b3a8ca', '#9d90b5'];
-  const ore = (color, light) => {
-    speckle(stone);
-    for (let i = 0; i < 7; i++) {
-      const x = 1 + Math.floor(rnd() * 12);
-      const y = 1 + Math.floor(rnd() * 12);
-      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1]]) dot(x + dx, y + dy, color);
-      dot(x, y, light);
-    }
-  };
-  const fringe = (colors) => {
-    speckle(dirt);
-    for (let x = 0; x < TILE; x++) {
-      const depth = 3 + Math.floor(rnd() * 3);
-      for (let y = 0; y < depth; y++) dot(x, y, colors[Math.floor(rnd() * colors.length)]);
-    }
-  };
-  const painters = {
-    grassTop: () => speckle(grass),
-    grassSide: () => fringe(grass),
-    dirt: () => speckle(dirt),
-    stone: () => { speckle(stone); for (let i = 0; i < 9; i++) { const x = Math.floor(rnd() * 12); const y = Math.floor(rnd() * 15); for (let d = 0; d < 4; d++) dot(x + d, y, '#9184aa'); } },
-    sand: () => speckle(['#f2dc9b', '#ead28c', '#f7e4ab', '#e6cd84']),
-    snow: () => speckle(['#ffffff', '#f1f7ff', '#e6f0fc']),
-    snowSide: () => fringe(['#ffffff', '#eef5ff']),
-    woodTop: () => { for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) { const r = Math.floor(Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5))); dot(x, y, r === 7 ? '#6b4426' : r % 2 ? '#b98a52' : '#d5a86c'); } },
-    woodSide: () => { for (let x = 0; x < TILE; x++) { const c = ['#7d5230', '#6b4426', '#8c5e38'][Math.floor(rnd() * 3)]; for (let y = 0; y < TILE; y++) dot(x, y, rnd() < 0.12 ? '#5a3820' : c); } },
-    leaf: () => { speckle(['#1f8f7d', '#27a08c', '#197c6d', '#31b09b']); for (let i = 0; i < 26; i++) ctx.clearRect(x0 + Math.floor(rnd() * TILE), y0 + Math.floor(rnd() * TILE), 1, 1); },
-    blossom: () => { speckle(['#f48fc0', '#ffa8d0', '#e879ae', '#ffc2de']); for (let i = 0; i < 26; i++) ctx.clearRect(x0 + Math.floor(rnd() * TILE), y0 + Math.floor(rnd() * TILE), 1, 1); },
-    brick: () => { speckle(['#c4573f', '#b84d37', '#cf6248']); for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) if (y % 4 === 3 || (x + (Math.floor(y / 4) % 2) * 4) % 8 === 7) dot(x, y, '#ecdcc8'); },
-    glass: () => { for (let i = 0; i < TILE; i++) { dot(i, 0, '#e8fbff'); dot(i, 15, '#bfe6f2'); dot(0, i, '#e8fbff'); dot(15, i, '#bfe6f2'); } for (let i = 0; i < 5; i++) { dot(3 + i, 8 - i, '#ffffff'); dot(8 + i, 12 - i, '#ffffff'); } },
-    iron: () => ore('#f0c7a8', '#fff0e2'),
-    gold: () => ore('#ffcc2e', '#fff3a6'),
-    diamond: () => ore('#45e0e8', '#d9ffff'),
-    water: () => { speckle(['#3f8fe0', '#469ae8', '#3a86d6']); for (let i = 0; i < 6; i++) { const x = Math.floor(rnd() * 11); const y = Math.floor(rnd() * 16); for (let d = 0; d < 5; d++) dot(x + d, y, '#6fb6f5'); } },
-  };
-  painters[name]();
-}
+const BASE = { clay: CLAY.dirt[0], dirtBand: '#F0C48A', stoneBand: '#CBBEDF', woodTop: CLAY.wood[0], blossom: '#F29BB8' };
 
 export function buildAtlas() {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = COLS * CELL;
+  canvas.width = COLS * CELL;
+  canvas.height = Math.ceil(TILES.length / COLS) * CELL;
   const ctx = canvas.getContext('2d');
   const uv = {};
   TILES.forEach((name, i) => {
     const x = (i % COLS) * CELL + PAD;
     const y = Math.floor(i / COLS) * CELL + PAD;
-    paint(ctx, name, x, y);
-    // Extrude the edges into the padding so neighbouring tiles never bleed in.
-    ctx.drawImage(canvas, x, y, 1, TILE, x - PAD, y, PAD, TILE);
-    ctx.drawImage(canvas, x + TILE - 1, y, 1, TILE, x + TILE, y, PAD, TILE);
-    ctx.drawImage(canvas, x - PAD, y, CELL, 1, x - PAD, y - PAD, CELL, PAD);
-    ctx.drawImage(canvas, x - PAD, y + TILE - 1, CELL, 1, x - PAD, y + TILE, CELL, PAD);
+    const tones = CLAY[name] || CLAY[name.replace(/Top|Band/, '')] || CLAY.leaf;
+    const base = BASE[name] || tones[0];
+    ctx.fillStyle = base;
+    ctx.fillRect(x - PAD, y - PAD, CELL, CELL); // the padding shares the base colour, so tiles never bleed
+    const shape = (color, alpha, build) => { ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.beginPath(); build(); ctx.fill(); ctx.globalAlpha = 1; };
+    const draw = {
+      rect: (a, b, w, h, color, alpha = 1) => shape(color, alpha, () => ctx.rect(x + a - (a === 0 ? PAD : 0), y + b - (b === 0 ? PAD : 0), w + (a === 0 ? PAD : 0) + (a + w >= TILE ? PAD : 0), h + (b === 0 ? PAD : 0) + (b + h >= TILE ? PAD : 0))),
+      circle: (a, b, radius, color, alpha = 1) => shape(color, alpha, () => ctx.arc(x + a, y + b, radius, 0, Math.PI * 2)),
+      round: (a, b, w, h, radius, color, alpha = 1) => shape(color, alpha, () => (ctx.roundRect ? ctx.roundRect(x + a, y + b, w, h, radius) : ctx.rect(x + a, y + b, w, h))),
+      poly: (points, color, alpha = 1) => shape(color, alpha, () => points.forEach(([a, b], n) => (n ? ctx.lineTo(x + a, y + b) : ctx.moveTo(x + a, y + b)))),
+    };
+    PAINT[name]?.(draw, tones);
     uv[name] = { u0: x / canvas.width, u1: (x + TILE) / canvas.width, v0: 1 - (y + TILE) / canvas.height, v1: 1 - y / canvas.height };
   });
   return { canvas, uv };

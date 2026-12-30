@@ -2,7 +2,7 @@
 import { LANGS, strings } from './i18n.js';
 import { GROUND, cellKey, inBounds } from './terrain.js';
 
-export const MAX_HP = 10;
+const MAX_HP = 10; // hearts were retired; the field stays so older saves and backups keep loading
 const MAX_BUILD = 3000;
 export const BLOCKS = ['dirt', 'grass', 'wood', 'leaf', 'stone', 'brick', 'glass', 'iron', 'gold', 'diamond'];
 export const LEVELS_OF_EFFORT = {
@@ -22,9 +22,6 @@ export const PETS = {
   fox: { cost: 400 },
   dragon: { cost: 900 },
 };
-export const POTION_COST = 30;
-const MAX_DAILY_DAMAGE = 3;
-const MAX_CHARGED_DAYS = 3;
 const LOG_KEEP_DAYS = 400;
 
 // ---- days (YYYY-MM-DD strings, arithmetic in UTC so DST cannot shift them) ----
@@ -91,6 +88,7 @@ export function createKid(name, today, starter = true, lang = 'es') {
     restDays: [],
     log: [],
     tickets: [],
+    payments: [],
     tasks: starter ? [
       t({ type: 'daily', icon: 'bed', effort: 1 }, 0),
       t({ type: 'daily', icon: 'broom', effort: 2 }, 1),
@@ -120,8 +118,9 @@ const live = (e) => e.status !== 'rejected';
 export const entriesFor = (kid, taskId, day) => kid.log.filter((e) => e.taskId === taskId && e.day === day && live(e));
 export const isScheduled = (task, day) => task.type === 'daily' && task.days.includes(weekday(day)) && task.createdDay <= day;
 
+// Days in a row, counting a mission the moment the child reports it: a late approval is not a broken streak.
 export function streak(kid, task, today) {
-  const done = new Set(kid.log.filter((e) => e.taskId === task.id && e.status === 'approved').map((e) => e.day));
+  const done = new Set(kid.log.filter((e) => e.taskId === task.id && live(e)).map((e) => e.day));
   const rest = new Set(kid.restDays);
   let count = 0;
   for (let day = today; day >= task.createdDay; day = addDays(day, -1)) {
@@ -132,40 +131,36 @@ export function streak(kid, task, today) {
   return count;
 }
 
-// ---- health ----
-function changeHp(kid, delta) {
-  const before = { hp: kid.hp, coins: kid.coins };
-  kid.hp = Math.min(MAX_HP, kid.hp + delta);
-  let knockedOut = false;
-  if (kid.hp <= 0) {
-    knockedOut = true;
-    kid.coins -= Math.floor(kid.coins * 0.2);
-    kid.hp = MAX_HP;
-  }
-  return { hp: kid.hp - before.hp, coins: kid.coins - before.coins, knockedOut };
+// Monday to Sunday of the current week: did the child do anything that day?
+export function week(kid, today) {
+  const active = new Set(kid.log.filter(live).map((e) => e.day));
+  const monday = addDays(today, -((weekday(today) + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => { const day = addDays(monday, i); return { day, done: active.has(day), today: day === today }; });
 }
 
+// todo → pending → done; "again" when the grown-up said "not yet" and the child has not retried.
+export function status(kid, task, today) {
+  const relevant = kid.log.filter((e) => e.taskId === task.id && (e.day === today || (task.type === 'todo' && (e.status === 'pending' || e.day === task.doneDay))));
+  const last = relevant.at(-1);
+  if (canComplete(kid, task, today)) return last?.status === 'rejected' ? 'again' : 'todo';
+  return relevant.some((e) => e.status === 'pending') ? 'pending' : 'done';
+}
+
+// The most real money a set of missions can cost in one week.
+export const weeklyMax = (tasks) => tasks.reduce((sum, t) => sum + (t.bad ? 0 : t.type === 'daily' ? t.days.length : t.type === 'habit' ? 7 * t.maxPerDay : t.doneDay ? 0 : 1), 0);
+
 // ---- rollover ----
+// A missed day costs nothing. Rest days are remembered so they do not break a streak.
 export function rollover(kid, today) {
-  const report = { missed: 0, hearts: 0, knockedOut: false };
+  const report = { missed: 0 };
   if (today <= kid.lastDay) return report;
-  const firstCharged = addDays(today, -MAX_CHARGED_DAYS);
-  for (let day = kid.lastDay; day < today; day = addDays(day, 1)) {
-    if (kid.restMode) {
-      if (!kid.restDays.includes(day)) kid.restDays.push(day);
-      continue;
+  const cutoff = addDays(today, -LOG_KEEP_DAYS);
+  for (let day = kid.lastDay > cutoff ? kid.lastDay : cutoff; day < today; day = addDays(day, 1)) {
+    if (kid.restMode) { if (!kid.restDays.includes(day)) kid.restDays.push(day); } else {
+      report.missed += kid.tasks.filter((t) => isScheduled(t, day) && entriesFor(kid, t.id, day).length === 0).length;
     }
-    if (day < firstCharged) continue;
-    const missed = kid.tasks.filter((t) => isScheduled(t, day) && entriesFor(kid, t.id, day).length === 0).length;
-    if (!missed) continue;
-    const damage = Math.max(0, Math.min(MAX_DAILY_DAMAGE, missed) - (kid.gear.includes('helmet') ? 1 : 0));
-    const result = changeHp(kid, -damage);
-    report.missed += missed;
-    report.hearts += damage;
-    report.knockedOut ||= result.knockedOut;
   }
   kid.lastDay = today;
-  const cutoff = addDays(today, -LOG_KEEP_DAYS);
   kid.log = kid.log.filter((e) => e.day >= cutoff || e.status === 'pending');
   kid.restDays = kid.restDays.filter((d) => d >= cutoff);
   return report;
@@ -181,21 +176,16 @@ function payOut(kid, entry) {
   kid.coins += effort.coins;
   kid.soles += 1;
   kid.blocks[block] += count;
-  const heal = entry.type === 'daily' ? Math.min(1, MAX_HP - kid.hp) : 0;
-  kid.hp += heal;
-  entry.grant = { xp: effort.xp, coins: effort.coins, soles: 1, blocks: { [block]: count }, hp: heal };
+  entry.grant = { xp: effort.xp, coins: effort.coins, soles: 1, blocks: { [block]: count } };
   entry.status = 'approved';
   const { level } = levelInfo(kid.xp);
   let levelUp = 0;
-  if (level > kid.healedLevel) {
-    kid.healedLevel = level;
-    kid.hp = MAX_HP;
-    levelUp = level;
-  }
+  if (level > kid.healedLevel) { kid.healedLevel = level; levelUp = level; }
   return { ...entry.grant, levelUp };
 }
 
 export function canComplete(kid, task, today) {
+  if (task.bad) return false; // "things to avoid" were retired: they punished honesty
   const n = entriesFor(kid, task.id, today).length;
   if (task.type === 'habit') return n < task.maxPerDay;
   if (task.type === 'daily') return isScheduled(task, today) && n === 0;
@@ -207,24 +197,40 @@ export function complete(kid, taskId, today, needsApproval) {
   if (!task || !canComplete(kid, task, today)) return { ok: false };
   const entry = {
     id: newId(), taskId, title: task.title, icon: task.icon, type: task.type, effort: task.effort,
-    day: today, n: entriesFor(kid, taskId, today).length, status: 'pending', grant: null,
+    day: today, n: entriesFor(kid, taskId, today).length, status: 'pending', grant: null, celebrated: true,
   };
   kid.log.push(entry);
   if (task.type === 'todo') task.doneDay = today;
-  if (task.bad) {
-    const result = changeHp(kid, -1);
-    entry.status = 'approved';
-    entry.grant = { xp: 0, coins: result.coins, soles: 0, blocks: {}, hp: result.hp };
-    return { ok: true, entry, hurt: true, knockedOut: result.knockedOut };
-  }
   if (needsApproval) return { ok: true, entry, pending: true };
   return { ok: true, entry, reward: payOut(kid, entry) };
 }
 
+// The child sees the reward later, on their own screen: until then the entry is not celebrated.
 export function approve(kid, entryId) {
   const entry = kid.log.find((e) => e.id === entryId && e.status === 'pending');
-  return entry ? { ok: true, entry, reward: payOut(kid, entry) } : { ok: false };
+  if (!entry) return { ok: false };
+  const reward = payOut(kid, entry);
+  entry.celebrated = false;
+  return { ok: true, entry, reward };
 }
+
+// Everything approved since the child last looked, as one reward.
+export function unseen(kid) {
+  const total = { count: 0, xp: 0, coins: 0, soles: 0, blocks: {}, titles: [], level: 0 };
+  for (const e of kid.log) {
+    if (e.celebrated || e.status !== 'approved' || !e.grant) continue;
+    total.count++;
+    total.xp += e.grant.xp;
+    total.coins += e.grant.coins;
+    total.soles += e.grant.soles;
+    total.titles.push(e.title);
+    for (const [b, c] of Object.entries(e.grant.blocks)) total.blocks[b] = (total.blocks[b] || 0) + c;
+  }
+  const now = levelInfo(kid.xp).level;
+  if (now > levelInfo(Math.max(0, kid.xp - total.xp)).level) total.level = now;
+  return total;
+}
+export function markSeen(kid) { for (const e of kid.log) e.celebrated = true; }
 
 function reopen(kid, entry) {
   const task = kid.tasks.find((t) => t.id === entry.taskId);
@@ -239,22 +245,40 @@ export function reject(kid, entryId) {
   return { ok: true };
 }
 
+// Reverses exactly what an entry paid, or refuses if any of it is gone.
+function takeBack(kid, entry) {
+  const g = entry.grant;
+  if (!g) return true;
+  if (kid.coins < g.coins || kid.soles < g.soles || Object.entries(g.blocks).some(([b, c]) => kid.blocks[b] < c)) return false;
+  kid.xp = Math.max(0, kid.xp - g.xp);
+  kid.coins -= g.coins;
+  kid.soles -= g.soles;
+  for (const [b, c] of Object.entries(g.blocks)) kid.blocks[b] -= c;
+  entry.grant = null;
+  return true;
+}
+
 export function undo(kid, entryId) {
   const i = kid.log.findIndex((e) => e.id === entryId && live(e));
   if (i < 0) return { ok: false };
   const entry = kid.log[i];
-  const g = entry.grant;
-  if (g) {
-    const spent = kid.coins < g.coins || kid.soles < g.soles || Object.entries(g.blocks).some(([b, c]) => kid.blocks[b] < c);
-    if (spent) return { ok: false, reason: 'spent' };
-    kid.xp = Math.max(0, kid.xp - g.xp);
-    kid.coins -= g.coins;
-    kid.soles -= g.soles;
-    for (const [b, c] of Object.entries(g.blocks)) kid.blocks[b] -= c;
-    kid.hp = Math.min(MAX_HP, Math.max(1, kid.hp - g.hp));
-  }
+  if (!takeBack(kid, entry)) return { ok: false, reason: 'spent' };
   kid.log.splice(i, 1);
   reopen(kid, entry);
+  return { ok: true };
+}
+
+// The grown-up changed their mind about "approve" or "not yet": the entry waits again.
+export function reconsider(kid, entryId) {
+  const entry = kid.log.find((e) => e.id === entryId && e.status !== 'pending');
+  if (!entry) return { ok: false };
+  if (entry.status === 'rejected') {
+    const task = kid.tasks.find((t) => t.id === entry.taskId);
+    if (task && !(task.type === 'todo' ? !task.doneDay : canComplete(kid, task, entry.day))) return { ok: false };
+    if (task?.type === 'todo') task.doneDay = entry.day;
+  } else if (!takeBack(kid, entry)) return { ok: false, reason: 'spent' };
+  entry.status = 'pending';
+  entry.celebrated = true;
   return { ok: true };
 }
 
@@ -296,17 +320,19 @@ export function adopt(kid, petId) {
   return { ok: true };
 }
 
-export function drinkPotion(kid) {
-  if (kid.hp >= MAX_HP || kid.coins < POTION_COST) return { ok: false };
-  kid.coins -= POTION_COST;
-  kid.hp = MAX_HP;
-  return { ok: true };
-}
-
-// Soles are real money (Peruvian currency). The grown-up has paid: the amount owed restarts at 0.
-export function paySoles(kid) {
+// Soles are real money (Peruvian currency). The grown-up has paid: the amount owed restarts at 0
+// and the payment is kept, so both sides can see it.
+export function paySoles(kid, day) {
   if (!kid.soles) return { ok: false };
+  const payment = { id: newId(), day, amount: kid.soles };
+  kid.payments.push(payment);
   kid.soles = 0;
+  return { ok: true, payment };
+}
+export function undoPayment(kid, paymentId) {
+  const i = kid.payments.findIndex((p) => p.id === paymentId);
+  if (i < 0) return { ok: false };
+  kid.soles += kid.payments.splice(i, 1)[0].amount;
   return { ok: true };
 }
 
@@ -354,13 +380,12 @@ function cleanEntry(e) {
   const g = e.grant;
   return {
     id: text(e.id), taskId: text(e.taskId), title: text(e.title), icon: text(e.icon, 20), type: text(e.type, 8),
-    effort: e.effort, day: e.day, n: int(e.n, 0, 99, 0), status,
+    effort: e.effort, day: e.day, n: int(e.n, 0, 99, 0), status, celebrated: e.celebrated !== false,
     grant: status === 'approved' && g ? {
       xp: int(g.xp, 0, 1000, 0),
       coins: int(g.coins, -1e6, 1000, 0),
       soles: int(g.soles ?? g.suns, 0, 1, 0),
       blocks: Object.fromEntries(BLOCKS.filter((b) => g.blocks?.[b]).map((b) => [b, int(g.blocks[b], 0, 10, 0)])),
-      hp: int(g.hp, -MAX_HP, MAX_HP, 0),
     } : null,
   };
 }
@@ -388,6 +413,7 @@ function cleanKid(k, today) {
     restDays: Array.isArray(k.restDays) ? k.restDays.filter(isDay) : [],
     log: list(k.log).map(cleanEntry).filter(Boolean),
     tickets: list(k.tickets).map((t) => ({ id: text(t.id), title: text(t.title), icon: text(t.icon, 20), cost: int(t.cost, 0, 1e6, 0), day: isDay(t.day) ? t.day : today })),
+    payments: list(k.payments).filter((p) => isDay(p.day)).map((p) => ({ id: text(p.id) || newId(), day: p.day, amount: int(p.amount, 0, 1e9, 0) })),
     tasks: list(k.tasks).map((t) => createTask({
       ...t,
       createdDay: isDay(t.createdDay) ? t.createdDay : today,
