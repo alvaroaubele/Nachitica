@@ -4,9 +4,11 @@ import { createRequire } from 'node:module';
 import { serve } from '../scripts/serve.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const server = await serve(0);
-const url = `http://localhost:${server.address().port}/`;
-const browser = await chromium.launch();
+// BASE_URL points the same checks at a deployed copy.
+const server = process.env.BASE_URL ? null : await serve(0);
+const url = process.env.BASE_URL || `http://localhost:${server.address().port}/`;
+const proxy = process.env.BASE_URL && process.env.HTTPS_PROXY;
+const browser = await chromium.launch(proxy ? { proxy: { server: proxy } } : {});
 const context = await browser.newContext({ viewport: { width: 414, height: 896 }, deviceScaleFactor: 2 });
 const page = await context.newPage();
 const errors = [];
@@ -121,5 +123,5 @@ for (const id of ['quests', 'world', 'shop', 'hero']) { await tab(id); assert.eq
 
 assert.deepEqual(errors, []);
 await browser.close();
-server.close();
+server?.close();
 console.log('e2e: all checks passed');

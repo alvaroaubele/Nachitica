@@ -3,6 +3,8 @@
 A mission and habit game for kids (Spanish by default, English available), with a blocky pixel world. Kids finish quests, a grown-up
 approves them, and they earn XP, coins and blocks to build with.
 
+Live: https://nachitica.vercel.app (every push to the default branch deploys).
+
 Installable web app, works offline, no accounts, no dependencies, no build step.
 
 ## Run
@@ -12,7 +14,7 @@ Installable web app, works offline, no accounts, no dependencies, no build step.
 ## Test
 
     npm test         # game rules
-    npm run e2e      # full app in Chromium (needs Playwright; SHOTS=dir saves screenshots)
+    npm run e2e      # full app in Chromium (needs Playwright; SHOTS=dir saves screenshots, BASE_URL=... tests a deployed copy)
 
 ## Deploy
 Serve the repository root from any static HTTPS host. HTTPS is needed for installing and
